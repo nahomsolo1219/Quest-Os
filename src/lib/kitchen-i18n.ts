@@ -213,6 +213,42 @@ const am: KStrings = {
 
 export const KT: Record<KLang, KStrings> = { en, am };
 
+/** "Weigh after cooking" box on the recipe cards (D704). Plain strings only: it is a client component. */
+export const DIVIDE_T: Record<KLang, { title: string; intro: string; cookedTogether: string; cookedWeight: string; placeholder: string; size: string; boxes: string; eachBox: string; total: string; rawBatch: string; empty: string; untickHint: string; piecesNote: string; check: string }> = {
+  en: {
+    title: "Weigh after cooking",
+    intro: "Cook everything in one batch, weigh it all cooked, and type the weight here. The app shares it out by box size.",
+    cookedTogether: "Cooked together in this batch",
+    cookedWeight: "Cooked weight of the batch (g)",
+    placeholder: "e.g. 2400",
+    size: "Size",
+    boxes: "Boxes",
+    eachBox: "Each box",
+    total: "Total",
+    rawBatch: "Raw batch",
+    empty: "Type the cooked weight to see each box.",
+    untickHint: "Untick anything cooked or added separately (a topping, a sauce). Use its grams from the table above.",
+    piecesNote: "Eggs and other pieces count by their usual weight.",
+    check: "Tare the box first. Within 5 g is fine.",
+  },
+  am: {
+    title: "ከበሰለ በኋላ ይመዝኑ",
+    intro: "ሁሉንም በአንድ ላይ ያብስሉ፣ የበሰለውን በሙሉ ይመዝኑ፣ ክብደቱን እዚህ ያስገቡ። መተግበሪያው በሳጥኑ መጠን ያከፋፍላል።",
+    cookedTogether: "በዚህ ዙር አብረው የበሰሉ",
+    cookedWeight: "የበሰለው ጠቅላላ ክብደት (ግራም)",
+    placeholder: "ለምሳሌ 2400",
+    size: "መጠን",
+    boxes: "ሳጥኖች",
+    eachBox: "ለእያንዳንዱ ሳጥን",
+    total: "ድምር",
+    rawBatch: "የጥሬው ድምር",
+    empty: "የእያንዳንዱን ሳጥን ለማየት የበሰለውን ክብደት ያስገቡ።",
+    untickHint: "ለብቻው የበሰለ ወይም የሚጨመር ነገር (ለምሳሌ ከላይ የሚደረግ) ምልክቱን ያንሱ። ግራሙን ከላይ ካለው ሰንጠረዥ ይውሰዱ።",
+    piecesNote: "እንቁላልና ሌሎች በቁጥር የሚመጡ በተለመደው ክብደታቸው ይቆጠራሉ።",
+    check: "መጀመሪያ TARE ይጫኑ። እስከ 5 ግራም ልዩነት ችግር የለውም።",
+  },
+};
+
 /** Shell words (sidebar, menu sheet, tour) the kitchen staff see. */
 export const SHELL_T: Record<KLang, { signOut: string; takeTour: string; done: string; openMenu: string; nav: Record<string, string>; sections: Record<string, string> }> = {
   en: { signOut: "Sign out", takeTour: "Take the tour", done: "Done", openMenu: "Open menu", nav: {}, sections: {} },
