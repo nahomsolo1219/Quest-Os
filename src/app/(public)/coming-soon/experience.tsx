@@ -20,12 +20,12 @@ function GoalCards({ value, onChange }: { value: Goal; onChange: (g: Goal) => vo
     <fieldset className="m-0 border-0 p-0">
       <legend className={styles.legend}>What’s your goal?</legend>
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-        {GOALS.map(({ value: v, label, hint, Icon }) => {
+        {GOALS.map(({ value: v, label, hint, Icon }, i) => {
           const on = value === v;
           return (
-            <label key={v} className={`relative flex cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-3 transition-colors has-[input:focus-visible]:outline has-[input:focus-visible]:outline-[3px] has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-[#8BC53F] sm:flex-col sm:items-start sm:gap-2 sm:py-4 ${on ? "border-[#11301A] bg-[#11301A] text-[#F3F9EB]" : "border-[#11301A]/15 bg-white/70 text-[#11301A] hover:border-[#11301A]/50"}`}>
+            <label key={v} style={{ "--i": i } as React.CSSProperties} className={`${styles.goalIn} relative flex cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-3 transition-colors has-[input:focus-visible]:outline has-[input:focus-visible]:outline-[3px] has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-[#8BC53F] sm:flex-col sm:items-start sm:gap-2 sm:py-4 ${on ? "border-[#11301A] bg-[#11301A] text-[#F3F9EB]" : "border-[#11301A]/15 bg-white/70 text-[#11301A] hover:border-[#11301A]/50"}`}>
               <input type="radio" name="goal" value={v} checked={on} onChange={() => onChange(v)} className="absolute opacity-0" />
-              <span className={`flex size-10 shrink-0 items-center justify-center rounded-full ${on ? "bg-[#8BC53F] text-[#11301A]" : "bg-[#EAF3DD] text-[#4E7A1F]"}`}>
+              <span className={`${on ? styles.picked : ""} flex size-10 shrink-0 items-center justify-center rounded-full ${on ? "bg-[#8BC53F] text-[#11301A]" : "bg-[#EAF3DD] text-[#4E7A1F]"}`}>
                 <Icon className="size-5" aria-hidden />
               </span>
               <span className="flex min-w-0 flex-col">
@@ -64,11 +64,16 @@ export function Experience({ source, daysLeft }: { source: string | null; daysLe
   return (
     <div className="relative mx-auto flex w-full max-w-xl flex-col gap-8 text-[#2E3830]">
       <div className="text-center">
-        <h1 className={`${styles.headline} mx-auto`}>Macros on point. Food that actually slaps.</h1>
-        <p className={`${styles.lede} mx-auto`}>Fresh meals weighed to your calories and protein, delivered in Addis Ababa.</p>
+        <h1 className={`${styles.headline} mx-auto`} aria-label="Macros on point. Food that actually slaps.">
+          {["Macros", "on", "point.", "Food", "that", "actually"].map((w, i) => (
+            <span key={w} aria-hidden className={styles.word} style={{ "--i": i } as React.CSSProperties}>{w}&nbsp;</span>
+          ))}
+          <span aria-hidden className={styles.word} style={{ "--i": 6 } as React.CSSProperties}><span className={styles.slaps}>slaps.</span></span>
+        </h1>
+        <p className={`${styles.lede} ${styles.fadeUp} mx-auto`}>Fresh meals weighed to your calories and protein, delivered in Addis Ababa.</p>
       </div>
 
-      <div className="rounded-3xl bg-[#F3F9EB]/95 p-5 shadow-[0_30px_60px_-30px_rgba(17,48,26,0.45)] ring-1 ring-[#11301A]/10 backdrop-blur sm:p-8">
+      <div className={`${styles.cardIn} rounded-3xl bg-[#F3F9EB]/95 p-5 shadow-[0_30px_60px_-30px_rgba(17,48,26,0.45)] ring-1 ring-[#11301A]/10 backdrop-blur sm:p-8`}>
         {joined ? (
           <div className={styles.done} role="status">
             <h2 className={styles.formTitle}>{joined.position ? `You’re number ${joined.position} on the waitlist.` : "You’re on the waitlist."}</h2>
