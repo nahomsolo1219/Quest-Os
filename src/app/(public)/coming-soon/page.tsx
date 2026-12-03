@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Noto_Sans_Ethiopic } from "next/font/google";
 import { Logo } from "@/components/shell/logo";
 import { Experience } from "./experience";
 
@@ -10,7 +9,6 @@ export const metadata: Metadata = {
   description: "Fresh, weighed meals portioned to your calories and protein, planned by Dagi and Kidus. Fasting menu included. Save your spot.",
 };
 
-const ethiopic = Noto_Sans_Ethiopic({ subsets: ["ethiopic"], weight: ["600"], display: "swap", variable: "--font-ethiopic", preload: false });
 
 /** Monday 7 December 2026, 00:00 Addis Ababa. */
 const LAUNCH = Date.UTC(2026, 11, 6, 21, 0, 0);
@@ -19,7 +17,7 @@ export default async function ComingSoon({ searchParams }: { searchParams: Promi
   const q = await searchParams;
   const daysLeft = Math.max(0, Math.ceil((LAUNCH - Date.now()) / 86_400_000));
   return (
-    <main className={`${ethiopic.variable} min-h-dvh overflow-x-clip bg-[#E4DFD0]`}>
+    <main className={`min-h-dvh overflow-x-clip bg-[#E4DFD0]`}>
       <div className="mx-auto w-full max-w-6xl px-4 sm:px-8">
         <header className="flex h-16 items-center justify-between gap-4">
           <Logo variant="horizontal" height={28} priority />

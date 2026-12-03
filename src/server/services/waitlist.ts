@@ -20,7 +20,7 @@ export type WaitlistInput = {
 };
 
 const GOAL_NOTE = { lose: "lose fat", build: "build muscle", healthy: "eat healthier" } as const;
-const FASTING_NOTE = { wed_fri: "fasts Wed & Fri", seasons: "fasts Wed & Fri and fasting seasons", none: "not fasting" } as const;
+const FASTING_NOTE = { wed_fri: "fasts Wed & Fri", seasons: "fasts Wed & Fri and fasting seasons", none: "" } as const; // the waitlist no longer asks: "none" adds nothing
 
 const WAITLIST_PREFIX = "Waitlist (questaddis.com";
 
@@ -39,7 +39,7 @@ export async function joinWaitlist(ctx: Ctx, input: WaitlistInput): Promise<{ al
   }
 
   const source = input.source?.replace(/[^\w-]/g, "").slice(0, 40) || null;
-  const notes = [`${WAITLIST_PREFIX}${source ? `, ${source}` : ""})`, GOAL_NOTE[input.goal], FASTING_NOTE[input.fasting]].join(" · ");
+  const notes = [`${WAITLIST_PREFIX}${source ? `, ${source}` : ""})`, GOAL_NOTE[input.goal], FASTING_NOTE[input.fasting]].filter(Boolean).join(" · ");
 
   const [row] = await ctx.db.insert(clients).values({
     firstName,

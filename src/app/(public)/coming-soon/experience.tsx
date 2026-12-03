@@ -33,8 +33,7 @@ function Pills<T extends string>({ name, legend, value, onChange, options }: {
 
 export function Experience({ source, daysLeft }: { source: string | null; daysLeft: number }) {
   const [goal, setGoal] = useState<Goal>("healthy");
-  const [fasts, setFasts] = useState(false);
-  const fasting: Fasting = fasts ? "wed_fri" : "none";
+  const fasting: Fasting = "none"; // not asked on the waitlist; asked at sign-up
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [website, setWebsite] = useState("");
@@ -56,7 +55,6 @@ export function Experience({ source, daysLeft }: { source: string | null; daysLe
     <div className="mx-auto flex w-full max-w-lg flex-col gap-8 text-[#2E3830]">
       <div className="text-center">
         <h1 className={`${styles.headline} mx-auto`}>Macros on point. Food that actually slaps.</h1>
-        <p className={styles.amharic} lang="am">ምግብዎ፣ በግብዎ ልክ።</p>
         <p className={`${styles.lede} mx-auto`}>Fresh meals weighed to your calories and protein, delivered in Addis Ababa.</p>
       </div>
 
@@ -81,10 +79,6 @@ export function Experience({ source, daysLeft }: { source: string | null; daysLe
               <PhoneInput placeholder="9XX XXX XXX" value={phone} onChange={(e) => setPhone(e.target.value)} required />
             </label>
             <Pills name="goal" legend="Your goal" value={goal} onChange={setGoal} options={GOALS} />
-            <label className={styles.check}>
-              <input type="checkbox" checked={fasts} onChange={(e) => setFasts(e.target.checked)} />
-              I fast on Wednesdays and Fridays
-            </label>
             <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" value={website} onChange={(e) => setWebsite(e.target.value)} />
             {error ? <p className={styles.error} role="alert">{error}</p> : null}
             <button type="submit" disabled={pending} className={styles.submit}>{pending ? "Joining…" : "Join the free waitlist"}</button>
