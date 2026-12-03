@@ -56,5 +56,6 @@ function serverEnv(port: number): Record<string, string> {
     BETTER_AUTH_URL: `http://localhost:${port}`,
     APP_URL: `http://localhost:${port}`,
     TELEGRAM_BOT_TOKEN: "",
+    KITCHEN_DEFAULT_LANG: "en", // D703: specs read the English kitchen screens
   };
 }

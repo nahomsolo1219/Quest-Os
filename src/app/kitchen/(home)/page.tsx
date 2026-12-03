@@ -1,18 +1,19 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/shell/page-header";
 import { Badge } from "@/components/ui/badge";
-import { addDays, formatDate } from "@/domain/time";
+import { addDays } from "@/domain/time";
+import { kDate } from "@/lib/kitchen-i18n";
+import { kitchenT } from "@/server/kitchen-lang";
 import { requirePageActor, serviceCtx } from "@/server/session";
 import { cookDays } from "@/server/services/kitchen";
 import { cn } from "@/lib/utils";
-import { S } from "../strings";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Kitchen" };
 
 export default async function KitchenHome() {
   const actor = await requirePageActor("owner", "operations", "kitchen");
-  const { today, days } = await cookDays(await serviceCtx(actor));
+  const [{ today, days }, { lang, T: S }] = await Promise.all([cookDays(await serviceCtx(actor)), kitchenT(actor)]);
   const label = (d: string) => (d === today ? S.today : d === addDays(today, 1) ? S.tomorrow : null);
   // Guided tour: the first day with meals (today when it has any) carries the targets the kitchen tour follows.
   const tourDay = Math.max(0, days.findIndex((d) => d.meals > 0));
@@ -30,13 +31,13 @@ export default async function KitchenHome() {
             <div className="flex items-start justify-between gap-2">
               <div>
                 {label(d.date) ? <p className="text-xs font-semibold uppercase tracking-wide text-primary">{label(d.date)}</p> : null}
-                <h2 className="text-lg font-bold">{formatDate(d.date, "long")}</h2>
+                <h2 className="text-lg font-bold">{kDate(d.date, lang, "long")}</h2>
               </div>
               {d.quickStartMeals > 0 ? <Badge variant="secondary">{S.quickStart}: {d.quickStartMeals}</Badge> : null}
             </div>
             {d.meals > 0 ? (
               <>
-                <p className="mt-1 text-sm text-muted-foreground"><span className="stat-number text-2xl text-foreground">{d.meals}</span> meals · {d.clients} clients</p>
+                <p className="mt-1 text-sm text-muted-foreground"><span className="stat-number text-2xl text-foreground">{d.meals}</span> {S.mealsClients(d.meals, d.clients).replace(/^\d+ /, "")}</p>
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   {(["production", "recipes", "packing", "labels"] as const).map((k) => (
                     <Link key={k} href={`/kitchen/${k}/${d.date}`} data-tour={di === tourDay ? `sheet-tab-${k}` : undefined}
@@ -47,7 +48,7 @@ export default async function KitchenHome() {
                 </div>
               </>
             ) : (
-              <p className="mt-2 text-sm text-muted-foreground">{S.noMeals}. {S.noMealsBody}</p>
+              <p className="mt-2 text-sm text-muted-foreground">{S.noMeals}{lang === "am" ? "።" : "."} {S.noMealsBody}</p>
             )}
           </li>
         ))}

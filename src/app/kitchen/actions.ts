@@ -5,6 +5,8 @@ import { z } from "zod";
 import { runAction } from "@/server/actions";
 import { logWaste, recordStockCount } from "@/server/services/inventory";
 import { S } from "./strings";
+import { cookies } from "next/headers";
+import { KITCHEN_LANG_COOKIE } from "@/lib/kitchen-i18n";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a valid date.");
 
@@ -31,5 +33,16 @@ const wasteSchema = z.object({
 export async function logWasteAction(input: z.input<typeof wasteSchema>) {
   const r = await runAction(wasteSchema, input, (ctx, d) => logWaste(ctx, d), S.wasteSaved);
   if (r.ok) revalidatePath("/kitchen/waste");
+  return r;
+}
+
+const langSchema = z.object({ lang: z.enum(["am", "en"]) });
+
+/** Language buttons on the kitchen pages (D703): remembered on this device for a year. */
+export async function setKitchenLangAction(input: z.input<typeof langSchema>) {
+  const r = await runAction(langSchema, input, async (_ctx, d) => {
+    (await cookies()).set(KITCHEN_LANG_COOKIE, d.lang, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  });
+  revalidatePath("/kitchen", "layout");
   return r;
 }

@@ -10,8 +10,10 @@ import { SignOutButton } from "./sign-out-button";
 import type { TourBoot } from "@/components/tour/boot";
 import { TourMenu } from "@/components/tour/tour-menu";
 import { TOUR_NAV_EVENT } from "@/components/tour/events";
+import { SHELL_T, type KLang } from "@/lib/kitchen-i18n";
 
-export function MobileNav({ items, name, unread, tour }: { items: NavItem[]; name: string; unread?: number; tour?: TourBoot | null }) {
+export function MobileNav({ items, name, unread, tour, lang = "en" }: { items: NavItem[]; name: string; unread?: number; tour?: TourBoot | null; lang?: KLang }) {
+  const t = SHELL_T[lang];
   const [open, setOpen] = useState(false);
   // A tour step can open the sheet to point at a menu item; then the sheet is not modal so the tour card stays usable.
   const [tourDriven, setTourDriven] = useState(false);
@@ -28,7 +30,7 @@ export function MobileNav({ items, name, unread, tour }: { items: NavItem[]; nam
   return (
     <Sheet open={open} onOpenChange={setOpen} modal={!tourDriven}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative size-11" aria-label="Open menu">
+        <Button variant="ghost" size="icon" className="relative size-11" aria-label={t.openMenu}>
           <Menu className="size-6" />
           {unread ? (
             <span aria-hidden className="absolute right-1 top-1 rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">{unread}</span>
@@ -40,10 +42,10 @@ export function MobileNav({ items, name, unread, tour }: { items: NavItem[]; nam
         <SheetHeader className="p-0">
           <SheetTitle>{name}</SheetTitle>
         </SheetHeader>
-        <NavLinks items={items} unread={unread} onNavigate={() => setOpen(false)} />
+        <NavLinks items={items} unread={unread} onNavigate={() => setOpen(false)} sectionLabels={t.sections} />
         <div className="mt-4 space-y-2 border-t pt-4">
-          {tour ? <TourMenu tours={tour.tours} progress={tour.progress} onPick={() => setOpen(false)} /> : null}
-          <SignOutButton />
+          {tour ? <TourMenu tours={tour.tours} progress={tour.progress} onPick={() => setOpen(false)} lang={lang} /> : null}
+          <SignOutButton label={t.signOut} />
         </div>
       </SheetContent>
     </Sheet>

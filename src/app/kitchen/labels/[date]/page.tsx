@@ -7,7 +7,8 @@ import { formatDate } from "@/domain/time";
 import { requirePageActor, serviceCtx } from "@/server/session";
 import { labelsForDate } from "@/server/services/kitchen";
 import { cookDateParam } from "../../params";
-import { S } from "../../strings";
+import { kDate } from "@/lib/kitchen-i18n";
+import { kitchenT } from "@/server/kitchen-lang";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Labels" };
@@ -15,14 +16,14 @@ export const metadata = { title: "Labels" };
 export default async function LabelsPage({ params }: { params: Promise<{ date: string }> }) {
   const date = await cookDateParam(params);
   const actor = await requirePageActor("owner", "operations", "kitchen");
-  const list = await labelsForDate(await serviceCtx(actor), date);
+  const [list, { lang, T: S }] = await Promise.all([labelsForDate(await serviceCtx(actor), date), kitchenT(actor)]);
 
   return (
     <div className="mx-auto max-w-5xl">
-      <SheetNav date={date} current="labels" />
-      <PageHeader title={`${S.labels} · ${formatDate(date, "long")}`}
-        description={list.length ? `${list.length} labels · A4, 3 across. Print at 100% scale.` : undefined}
-        actions={list.length ? <PrintButton label="Print labels" tour="labels-print" /> : null} />
+      <SheetNav date={date} current="labels" lang={lang} />
+      <PageHeader title={`${S.labels} · ${kDate(date, lang, "long")}`}
+        description={list.length ? S.labelsDesc(list.length) : undefined}
+        actions={list.length ? <PrintButton label={S.printLabels} tour="labels-print" /> : null} />
       {list.length === 0 ? <EmptyState title={S.emptyDay}>{S.emptyDayBody}</EmptyState> : (
         <div className="label-sheet grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((l, i) => (

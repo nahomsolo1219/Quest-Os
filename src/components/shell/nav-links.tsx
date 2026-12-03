@@ -28,8 +28,8 @@ export function isActive(pathname: string, href: string) {
 }
 
 /** Grouped navigation. `dark` is the Deep Forest sidebar; `light` is the phone menu sheet. */
-export function NavLinks({ items, unread, onNavigate, tone = "light" }: {
-  items: NavItem[]; unread?: number; onNavigate?: () => void; tone?: "light" | "dark";
+export function NavLinks({ items, unread, onNavigate, tone = "light", sectionLabels }: {
+  items: NavItem[]; unread?: number; onNavigate?: () => void; tone?: "light" | "dark"; sectionLabels?: Record<string, string>;
 }) {
   const pathname = usePathname();
   const dark = tone === "dark";
@@ -39,7 +39,7 @@ export function NavLinks({ items, unread, onNavigate, tone = "light" }: {
         <div key={g.section ?? "main"} className="flex flex-col gap-0.5">
           {g.section ? (
             <p className={cn("px-3 pb-0.5 text-[11px] font-semibold uppercase tracking-wider", dark ? "text-sidebar-muted" : "text-muted-foreground")}>
-              {g.section}
+              {sectionLabels?.[g.section] ?? g.section}
             </p>
           ) : null}
           {g.items.map((i) => {

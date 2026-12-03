@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 
-export function SignOutButton({ className }: { className?: string }) {
+export function SignOutButton({ className, label = "Sign out" }: { className?: string; label?: string }) {
   const router = useRouter();
   return (
     <Button
@@ -17,7 +17,7 @@ export function SignOutButton({ className }: { className?: string }) {
         router.refresh();
       }}
     >
-      Sign out
+      {label}
     </Button>
   );
 }
