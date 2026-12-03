@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pieceGrams, rawPerBox, splitCooked, type SplitPart } from "./cooked-split";
+import { pieceGrams, rawPerBox, separatePots, splitCooked, type SplitPart } from "./cooked-split";
 
 const pancakes: SplitPart[] = [
   { name: "Oats", unit: "g", perProfile: [{ profile: "S_LEAN", qty: 40 }, { profile: "M_LEAN", qty: 65 }, { profile: "M_BUILD", qty: 90 }, { profile: "L_BUILD", qty: 90 }] },
@@ -35,5 +35,20 @@ describe("weigh after cooking (D704)", () => {
   it("gives nothing until a cooked weight is entered", () => {
     expect(splitCooked(0, pancakes, counts).rows).toEqual([]);
     expect(splitCooked(500, [], counts).rows).toEqual([]);
+  });
+});
+
+describe("separate pots (D705)", () => {
+  it("gives each protein, carb and veg part its own pot; the rest is added as listed", () => {
+    const parts = [
+      { partId: "a", name: "Chicken breast", category: "protein", unit: "g" as const, perProfile: [{ profile: "S_LEAN" as const, qty: 120 }] },
+      { partId: "b", name: "Sweet potato", category: "carb", unit: "g" as const, perProfile: [{ profile: "S_LEAN" as const, qty: 150 }] },
+      { partId: "e", name: "Honey", category: "carb", unit: "g" as const, perProfile: [{ profile: "S_LEAN" as const, qty: 8 }] },
+      { partId: "c", name: "Olive oil", category: "fat", unit: "g" as const, perProfile: [] },
+      { partId: "d", name: "Whole egg", category: "protein", unit: "piece" as const, perProfile: [] },
+    ];
+    const { pots, asListed } = separatePots(parts);
+    expect(pots.map((p) => p.map((x) => x.partId))).toEqual([["a"], ["b"]]);
+    expect(asListed.map((x) => x.partId)).toEqual(["e", "c", "d"]);
   });
 });

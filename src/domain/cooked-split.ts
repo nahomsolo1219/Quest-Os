@@ -41,3 +41,25 @@ export function splitCooked(cookedGrams: number, parts: SplitPart[], counts: { p
   });
   return { rawTotal: Math.round(rawTotal), rows };
 }
+
+/** Parts cooked in their own pot and weighed after cooking: the protein base, the carb base, the vegetables. */
+export const POT_CATEGORIES = ["protein", "carb", "veg"] as const;
+/** Under this many grams per box (honey, a spoon of sauce) a part is measured raw, not weighed after cooking. */
+export const MIN_POT_GRAMS = 25;
+export type PotPart = SplitPart & { partId: string; category: string };
+
+/**
+ * Separate pots (D705): one batch per gram part in a pot category (chicken alone, sweet potato alone), so each base
+ * is shared out on its own. Everything else (oil, sauce, fruit, dairy, seasoning, pieces, small amounts under 25 g a box) is
+ * added as listed in the per-size grams.
+ */
+export function separatePots<P extends PotPart>(parts: P[]): { pots: P[][]; asListed: P[] } {
+  const pots: P[][] = [];
+  const asListed: P[] = [];
+  for (const p of parts) {
+    const most = Math.max(0, ...p.perProfile.map((x) => x.qty ?? 0));
+    if (p.unit === "g" && most >= MIN_POT_GRAMS && (POT_CATEGORIES as readonly string[]).includes(p.category)) pots.push([p]);
+    else asListed.push(p);
+  }
+  return { pots, asListed };
+}

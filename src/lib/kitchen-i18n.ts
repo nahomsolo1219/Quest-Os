@@ -214,7 +214,7 @@ const am: KStrings = {
 export const KT: Record<KLang, KStrings> = { en, am };
 
 /** "Weigh after cooking" box on the recipe cards (D704). Plain strings only: it is a client component. */
-export const DIVIDE_T: Record<KLang, { title: string; intro: string; cookedTogether: string; cookedWeight: string; placeholder: string; size: string; boxes: string; eachBox: string; total: string; rawBatch: string; empty: string; untickHint: string; piecesNote: string; check: string }> = {
+export const DIVIDE_T: Record<KLang, { title: string; intro: string; cookedTogether: string; cookedWeight: string; placeholder: string; size: string; boxes: string; eachBox: string; total: string; rawBatch: string; empty: string; untickHint: string; piecesNote: string; check: string; separate: string; oneMix: string; separateHint: string; oneMixHint: string; potWeight: string; asListed: string; noPots: string }> = {
   en: {
     title: "Weigh after cooking",
     intro: "Cook everything in one batch, weigh it all cooked, and type the weight here. The app shares it out by box size.",
@@ -230,6 +230,13 @@ export const DIVIDE_T: Record<KLang, { title: string; intro: string; cookedToget
     untickHint: "Untick anything cooked or added separately (a topping, a sauce). Use its grams from the table above.",
     piecesNote: "Eggs and other pieces count by their usual weight.",
     check: "Tare the box first. Within 5 g is fine.",
+    separate: "Separate pots",
+    oneMix: "One mix",
+    separateHint: "Protein, carb and vegetables each cooked on their own. Weigh each pot after cooking.",
+    oneMixHint: "For dishes mixed before cooking: baked oats, pancakes, stews.",
+    potWeight: "Cooked weight (g)",
+    asListed: "Add as listed in the table (raw grams or pieces)",
+    noPots: "Nothing here is cooked in its own pot. Switch to One mix, or use the table.",
   },
   am: {
     title: "ከበሰለ በኋላ ይመዝኑ",
@@ -246,6 +253,13 @@ export const DIVIDE_T: Record<KLang, { title: string; intro: string; cookedToget
     untickHint: "ለብቻው የበሰለ ወይም የሚጨመር ነገር (ለምሳሌ ከላይ የሚደረግ) ምልክቱን ያንሱ። ግራሙን ከላይ ካለው ሰንጠረዥ ይውሰዱ።",
     piecesNote: "እንቁላልና ሌሎች በቁጥር የሚመጡ በተለመደው ክብደታቸው ይቆጠራሉ።",
     check: "መጀመሪያ TARE ይጫኑ። እስከ 5 ግራም ልዩነት ችግር የለውም።",
+    separate: "ለየብቻ",
+    oneMix: "አንድ ላይ የተቀላቀለ",
+    separateHint: "ፕሮቲኑ፣ ካርቡና አትክልቱ እያንዳንዳቸው ለብቻቸው ይበስላሉ። እያንዳንዱን ድስት ከበሰለ በኋላ ይመዝኑ።",
+    oneMixHint: "ከማብሰል በፊት ለሚቀላቀሉ ምግቦች፦ የተጋገረ አጃ፣ ፓንኬክ፣ ወጥ።",
+    potWeight: "የበሰለው ክብደት (ግራም)",
+    asListed: "በሰንጠረዡ እንደተጻፈው ይጨምሩ (ጥሬ ግራም ወይም ቁጥር)",
+    noPots: "እዚህ ለብቻው የሚበስል የለም። “አንድ ላይ የተቀላቀለ” ይምረጡ ወይም ሰንጠረዡን ይጠቀሙ።",
   },
 };
 
