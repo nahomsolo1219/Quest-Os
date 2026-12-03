@@ -9,6 +9,8 @@ import {
 } from "@/server/services/catalog";
 import { nutritionSettingsSchema, pricingSettingsSchema, scheduleSettingsSchema } from "@/domain/settings";
 import { DELIVERY_OPTIONS } from "@/domain/types";
+import { createStaff, resetStaffPassword, setStaffActive, updateStaff } from "@/server/services/team";
+import { STAFF_ROLES } from "@/server/authz";
 import { S } from "./strings";
 
 const reason = z.string().max(500).optional();
@@ -103,3 +105,38 @@ export async function setIngredientNutritionAction(input: z.infer<typeof nutSche
   return r;
 }
 
+
+// Team (D701) ---------------------------------------------------------------------------------
+const teamDone = () => revalidatePath("/staff/settings/team");
+const roleList = z.array(z.enum(STAFF_ROLES)).min(1, "Pick at least one role.");
+const password = z.string().min(8, "Password must be at least 8 characters.").max(200);
+const staffFields = {
+  name: z.string().trim().min(2, "Enter the person's name.").max(80),
+  username: z.string().trim().min(3, "Username: at least 3 characters.").max(30, "Username: at most 30 characters."),
+  roles: roleList,
+};
+
+export async function createStaffAction(input: unknown) {
+  const schema = z.object({ ...staffFields, email: z.union([z.email("Enter a valid email or leave it empty."), z.literal("")]).optional(), password });
+  const r = await runAction(schema, input, (ctx, d) => createStaff(ctx, { ...d, email: d.email || null }), "Staff member added.");
+  teamDone();
+  return r;
+}
+
+export async function updateStaffAction(input: unknown) {
+  const r = await runAction(z.object({ userId: z.uuid(), ...staffFields }), input, (ctx, d) => updateStaff(ctx, d.userId, d), "Saved.");
+  teamDone();
+  return r;
+}
+
+export async function resetStaffPasswordAction(input: unknown) {
+  const r = await runAction(z.object({ userId: z.uuid(), password }), input, (ctx, d) => resetStaffPassword(ctx, d.userId, d.password), "Password reset. Give the new password to the person; they have been signed out.");
+  teamDone();
+  return r;
+}
+
+export async function setStaffActiveAction(input: unknown) {
+  const r = await runAction(z.object({ userId: z.uuid(), active: z.boolean() }), input, (ctx, d) => setStaffActive(ctx, d.userId, d.active), "Saved.");
+  teamDone();
+  return r;
+}

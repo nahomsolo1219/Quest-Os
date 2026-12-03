@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { PhoneInput } from "@/components/public/phone-input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { authClient } from "@/lib/auth-client";
+import { staffSignInAction } from "./actions";
 import { normalizeEthiopianPhone } from "@/domain/phone";
 import { S } from "./strings";
 
@@ -18,13 +19,13 @@ const clientSchema = z.object({
   phone: z.string().refine((v) => normalizeEthiopianPhone(v) !== null, S.invalidPhone),
   password: z.string().min(1, "Enter your password."),
 });
-const staffSchema = z.object({ email: z.email("Enter a valid email."), password: z.string().min(1, "Enter your password.") });
+const staffSchema = z.object({ login: z.string().trim().min(1, S.enterLogin), password: z.string().min(1, "Enter your password.") });
 
 export function LoginForm({ next }: { next?: string }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const clientForm = useForm<z.infer<typeof clientSchema>>({ resolver: zodResolver(clientSchema), defaultValues: { phone: "", password: "" } });
-  const staffForm = useForm<z.infer<typeof staffSchema>>({ resolver: zodResolver(staffSchema), defaultValues: { email: "", password: "" } });
+  const staffForm = useForm<z.infer<typeof staffSchema>>({ resolver: zodResolver(staffSchema), defaultValues: { login: "", password: "" } });
   const done = () => { router.replace(next ?? "/go"); router.refresh(); };
 
   return (
@@ -56,13 +57,17 @@ export function LoginForm({ next }: { next?: string }) {
       <TabsContent value="staff">
         <form className="mt-4 space-y-4" onSubmit={staffForm.handleSubmit(async (v) => {
           setError(null);
-          const { error: e } = await authClient.signIn.email({ email: v.email, password: v.password });
-          if (e) setError(S.failedStaff); else done();
+          try {
+            const r = await staffSignInAction({ login: v.login, password: v.password });
+            if (!r.ok) setError(r.error); else done();
+          } catch {
+            setError("Could not reach the server. Check the connection and try again.");
+          }
         })}>
           <div className="space-y-1.5">
             <Label htmlFor="email">{S.email}</Label>
-            <Input id="email" type="email" autoComplete="email" className="h-11 bg-card" {...staffForm.register("email")} />
-            {staffForm.formState.errors.email ? <p className="text-sm text-danger">{staffForm.formState.errors.email.message}</p> : null}
+            <Input id="email" type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="h-11 bg-card" {...staffForm.register("login")} />
+            {staffForm.formState.errors.login ? <p className="text-sm text-danger">{staffForm.formState.errors.login.message}</p> : null}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="staff-password">{S.password}</Label>

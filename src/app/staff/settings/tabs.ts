@@ -10,6 +10,7 @@ export const SETTINGS_TABS: { href: string; label: string; permission: Permissio
   { href: "/staff/settings/swaps", label: S.tabs.swaps, permission: "swapRules.write" },
   { href: "/staff/settings/areas", label: S.tabs.areas, permission: "areas.write" },
   { href: "/staff/settings/ingredients", label: S.tabs.ingredients, permission: "ingredients.read" },
+  { href: "/staff/settings/team", label: S.tabs.team, permission: "staff.manage" },
   { href: "/staff/settings/changes", label: S.tabs.changes, permission: "audit.read" },
 ];
 
