@@ -21,6 +21,11 @@ export const metadata = { title: "Recipe cards" };
 const CELL = "px-3 py-3 print:p-2";
 const STICKY = "sticky left-0 z-[1] bg-white print:static print:bg-transparent";
 
+/** What the whole batch needs of one part: each size's amount × its box count. */
+function batchTotal(perProfile: { profile: string; qty: number | null }[], counts: { profile: string; count: number }[]): number {
+  return Math.round(perProfile.reduce((n, pp) => n + (pp.qty ?? 0) * (counts.find((c) => c.profile === pp.profile)?.count ?? 0), 0));
+}
+
 export default async function RecipesPage({ params }: { params: Promise<{ date: string }> }) {
   const date = await cookDateParam(params);
   const actor = await requirePageActor("owner", "operations", "kitchen");
@@ -55,7 +60,7 @@ export default async function RecipesPage({ params }: { params: Promise<{ date: 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
                           <p className="font-semibold leading-snug">{p.name}<span className="block text-sm font-normal text-muted-foreground">{p.category}</span></p>
-                          <p className="shrink-0 text-right tabular-nums"><span className="block text-sm text-muted-foreground">{S.base}</span>{qty(p.baseQty, p.unit)}</p>
+                          <p className="shrink-0 text-right tabular-nums"><span className="block text-sm text-muted-foreground">{S.total}</span><span className="text-xl font-bold text-primary">{qty(batchTotal(p.perProfile, c.countByProfile), p.unit, true)}</span></p>
                         </div>
                         <p className="mt-1 text-base">{p.ingredients.map((x) => `${x.name} ${qty(x.qty, p.unit)}`).join(", ")}</p>
                         <More summary={S.perProfile}>
@@ -79,7 +84,8 @@ export default async function RecipesPage({ params }: { params: Promise<{ date: 
                         <th scope="col" className={cn(CELL, STICKY, "bg-muted")}>{S.part}</th>
                         <th scope="col" className={CELL}>{S.ingredientsBase}</th>
                         <th scope="col" className={cn(CELL, "text-right")}>{S.base}</th>
-                        {c.countByProfile.map((p) => <th key={p.profile} scope="col" className={cn(CELL, "whitespace-nowrap text-right print:whitespace-normal")}>{profileLabel(p.profile)}</th>)}
+                        {c.countByProfile.map((p) => <th key={p.profile} scope="col" className={cn(CELL, "whitespace-nowrap text-right print:whitespace-normal")}>{profileLabel(p.profile)} <span className="font-normal text-muted-foreground">×{p.count}</span></th>)}
+                        <th scope="col" className={cn(CELL, "bg-primary/10 text-right text-primary")}>{S.total}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -94,6 +100,7 @@ export default async function RecipesPage({ params }: { params: Promise<{ date: 
                           <td className={CELL}>{p.ingredients.map((x) => `${x.name} ${qty(x.qty, p.unit)}`).join(", ")}</td>
                           <td className={cn(CELL, "whitespace-nowrap text-right tabular-nums")}>{qty(p.baseQty, p.unit)}</td>
                           {p.perProfile.map((pp) => <td key={pp.profile} className={cn(CELL, "whitespace-nowrap text-right font-semibold tabular-nums")}>{pp.qty == null ? "–" : qty(pp.qty, p.unit)}</td>)}
+                          <td className={cn(CELL, "whitespace-nowrap bg-primary/10 text-right text-xl font-bold tabular-nums text-primary print:text-sm")}>{qty(batchTotal(p.perProfile, c.countByProfile), p.unit)}</td>
                         </tr>
                       ))}
                     </tbody>
