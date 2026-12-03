@@ -128,3 +128,30 @@
 .controlsTitle { font-size: 1.125rem; font-weight: 700; color: var(--forest); }
 .reassure { font-size: 0.875rem; text-align: center; opacity: 0.8; }
 .opens { margin-top: 0; }
+
+/* Page-load sequence (one orchestrated moment): ring draws, words rise, "slaps" gets its swipe, card lands, leaves grow. */
+@keyframes ringDraw { from { stroke-dashoffset: 100; transform: rotate(-120deg) scale(0.92); } to { stroke-dashoffset: 0; transform: rotate(0) scale(1); } }
+@keyframes rise { from { opacity: 0; transform: translateY(0.6em) rotate(2deg); filter: blur(6px); } to { opacity: 1; transform: none; filter: blur(0); } }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes cardIn { from { opacity: 0; transform: translateY(48px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes swipe { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes grow { from { opacity: 0; transform: scale(0) rotate(-40deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes sway { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(6deg); } }
+@keyframes pop { 0% { transform: scale(0.6) rotate(-20deg); } 60% { transform: scale(1.15) rotate(6deg); } 100% { transform: none; } }
+
+.ring { stroke-dasharray: 100; transform-origin: 50% 50%; animation: ringDraw 1.6s cubic-bezier(.2,.8,.2,1) both; }
+.leaf { transform-origin: 0 0; transform-box: fill-box; animation: grow 1s cubic-bezier(.3,1.5,.5,1) both, sway 6s ease-in-out 2s infinite; }
+.leafLate { animation-delay: 1.2s, 2.4s; }
+.leafEarly { animation-delay: 0.9s, 2s; }
+.word { display: inline-block; animation: rise 0.7s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(0.25s + var(--i) * 0.08s); }
+.slaps { position: relative; display: inline-block; isolation: isolate; }
+.slaps::after { content: ""; position: absolute; left: -0.08em; right: -0.08em; bottom: 0.06em; height: 0.32em; z-index: -1; border-radius: 0.1em; background: #8BC53F; transform-origin: left; animation: swipe 0.5s cubic-bezier(.7,0,.2,1) 1s both; }
+.fadeUp { animation: fadeUp 0.7s cubic-bezier(.2,.8,.2,1) 0.75s both; }
+.cardIn { animation: cardIn 0.9s cubic-bezier(.2,.8,.2,1) 0.9s both; }
+.goalIn { animation: fadeUp 0.5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(1.35s + var(--i) * 0.09s); }
+.picked { animation: pop 0.4s cubic-bezier(.3,1.5,.5,1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ring, .leaf, .word, .slaps::after, .fadeUp, .cardIn, .goalIn, .picked { animation: none; }
+  .ring { stroke-dashoffset: 0; }
+}

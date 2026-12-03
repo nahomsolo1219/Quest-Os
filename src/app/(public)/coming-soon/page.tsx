@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Logo } from "@/components/shell/logo";
 import { Experience } from "./experience";
+import styles from "./experience.module.css";
 
 // Served at "/" on questaddis.com before launch (see src/middleware.ts).
 export const dynamic = "force-dynamic";
@@ -18,13 +19,13 @@ function Backdrop() {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
       <svg viewBox="0 0 100 100" className="absolute -right-40 -top-24 w-[34rem] opacity-[0.22] sm:-right-24 sm:-top-32 sm:w-[46rem]">
-        <circle cx="50" cy="50" r="39.5" fill="none" stroke="#8BC53F" strokeWidth="21" />
+        <circle className={styles.ring} pathLength={100} cx="50" cy="50" r="39.5" fill="none" stroke="#8BC53F" strokeWidth="21" />
       </svg>
       <svg viewBox="0 0 100 100" className="absolute -bottom-24 -left-28 w-[24rem] rotate-12 opacity-[0.14] sm:-left-16 sm:w-[32rem]">
-        <path d="M0 0C34 4 96 40 100 100C66 96 4 60 0 0Z" fill="#4E7A1F" />
+        <path className={`${styles.leaf} ${styles.leafLate}`} d="M0 0C34 4 96 40 100 100C66 96 4 60 0 0Z" fill="#4E7A1F" />
       </svg>
       <svg viewBox="0 0 100 100" className="absolute left-[8%] top-[38%] hidden w-24 -rotate-12 opacity-30 lg:block">
-        <path d="M0 0C34 4 96 40 100 100C66 96 4 60 0 0Z" fill="#8BC53F" />
+        <path className={`${styles.leaf} ${styles.leafEarly}`} d="M0 0C34 4 96 40 100 100C66 96 4 60 0 0Z" fill="#8BC53F" />
       </svg>
     </div>
   );
