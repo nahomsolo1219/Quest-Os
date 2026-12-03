@@ -13,12 +13,30 @@ export const metadata: Metadata = {
 /** Monday 7 December 2026, 00:00 Addis Ababa. */
 const LAUNCH = Date.UTC(2026, 11, 6, 21, 0, 0);
 
+/** The brandmark's ring and leaf, drawn large behind the page. Decorative only. */
+function Backdrop() {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      <svg viewBox="0 0 100 100" className="absolute -right-40 -top-24 w-[34rem] opacity-[0.22] sm:-right-24 sm:-top-32 sm:w-[46rem]">
+        <circle cx="50" cy="50" r="39.5" fill="none" stroke="#8BC53F" strokeWidth="21" />
+      </svg>
+      <svg viewBox="0 0 100 100" className="absolute -bottom-24 -left-28 w-[24rem] rotate-12 opacity-[0.14] sm:-left-16 sm:w-[32rem]">
+        <path d="M0 0C34 4 96 40 100 100C66 96 4 60 0 0Z" fill="#4E7A1F" />
+      </svg>
+      <svg viewBox="0 0 100 100" className="absolute left-[8%] top-[38%] hidden w-24 -rotate-12 opacity-30 lg:block">
+        <path d="M0 0C34 4 96 40 100 100C66 96 4 60 0 0Z" fill="#8BC53F" />
+      </svg>
+    </div>
+  );
+}
+
 export default async function ComingSoon({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const q = await searchParams;
   const daysLeft = Math.max(0, Math.ceil((LAUNCH - Date.now()) / 86_400_000));
   return (
-    <main className={`min-h-dvh overflow-x-clip bg-[#E4DFD0]`}>
-      <div className="mx-auto w-full max-w-6xl px-4 sm:px-8">
+    <main className={`relative min-h-dvh overflow-x-clip bg-[#E4DFD0]`}>
+      <Backdrop />
+      <div className="relative mx-auto w-full max-w-6xl px-4 sm:px-8">
         <header className="flex h-16 items-center justify-between gap-4">
           <Logo variant="horizontal" height={28} priority />
           <p className="text-sm font-semibold text-[#11301A]">Opens Monday 7 December</p>
@@ -27,7 +45,7 @@ export default async function ComingSoon({ searchParams }: { searchParams: Promi
           <Experience source={q.src ?? q.utm_source ?? null} daysLeft={daysLeft} />
         </div>
       </div>
-      <footer className="border-t border-[#11301A]/15">
+      <footer className="relative border-t border-[#11301A]/15">
         <p className="mx-auto max-w-6xl px-4 py-6 text-sm text-[#2E3830]/70 sm:px-8">Quest Meals, Addis Ababa</p>
       </footer>
     </main>
