@@ -194,9 +194,9 @@ export function swapTouchesMeal(rule: SwapRule, meal: ResolvedMeal): boolean {
   return meal.items.some((it) => it.ingredients.some((pi) => rule.fromIngredientIds.includes(pi.ingredientId)));
 }
 
-/** Price per portion of extra protein: cost × (1 + buffer) ÷ (1 − margin floor), rounded UP to the nearest 10. */
-export function extraProteinPrice(costBirr: number, buffer: number, marginFloor: number): number {
-  return ceilTo((costBirr * (1 + buffer)) / (1 - marginFloor), 10);
+/** Price per portion of extra protein: cost × (1 + buffer) ÷ (1 − margin floor) × (1 + VAT), rounded UP to the nearest 10. */
+export function extraProteinPrice(costBirr: number, buffer: number, marginFloor: number, vatRate = 0): number {
+  return ceilTo(((costBirr * (1 + buffer)) / (1 - marginFloor)) * (1 + vatRate), 10);
 }
 
 export type ClientSwap = {

@@ -66,11 +66,18 @@ describe("dashboard KPIs", () => {
     expect(k.invoiced).toBe(58400 + 13480);
     expect(k.collected).toBe(58400 + 53100);
     expect(k.foodCost).toBe(42000);
-    expect(k.foodCostPct).toBeCloseTo(42000 / 111500, 9);
+    // 111,500 collected includes 15% VAT: 111,500 ÷ 1.15 = 96,956.52 -> net 96,957, VAT 14,543
+    expect(k.vatCollected).toBe(14543);
+    expect(k.foodCostPct).toBeCloseTo(42000 / 96957, 9);
   });
-  it("margin estimate = collected − food − fixed − consult × active − delivery", () => {
+  it("margin estimate = collected before VAT − food − fixed − consult × active − delivery", () => {
     expect(k.deliveryCost).toBe(5 * 150);
-    expect(k.marginEstimate).toBe(111500 - 42000 - 38000 - 2200 * 3 - 750);
+    expect(k.marginEstimate).toBe(96957 - 42000 - 38000 - 2200 * 3 - 750);
+  });
+  it("with no VAT the whole amount collected counts", () => {
+    const k0 = dashboardKpis({ ...base, pricing: { ...DEFAULT_PRICING, vatRate: 0 } });
+    expect(k0.vatCollected).toBe(0);
+    expect(k0.marginEstimate).toBe(111500 - 42000 - 38000 - 2200 * 3 - 750);
   });
   it("on-time = delivered on the day by 12:00 among delivery drops due so far", () => {
     expect(k.onTimePct).toBeCloseTo(2 / 4, 9);

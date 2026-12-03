@@ -30,7 +30,7 @@ export function ProvisionalButton({ clientId }: { clientId: string }) {
 }
 
 type Pkg = { id: string; name: string; swapLimit: number; coaching: string; deliveryOptions: string[] };
-type Quote = { ok: true; priceDayBirr: number; priceMonth: number; planPrice: number } | { ok: false; missing: string[] };
+type Quote = { ok: true; priceDayBirr: number; priceMonth: number; planPrice: number; vatRate?: number } | { ok: false; missing: string[] };
 
 export function PlanStep({ clientId, packages }: { clientId: string; packages: Pkg[] }) {
   const router = useRouter();
@@ -101,6 +101,7 @@ export function PlanStep({ clientId, packages }: { clientId: string; packages: P
           <Stat label={W.priceDay} value={formatBirr(quote.priceDayBirr)} />
           <Stat label={W.priceMonth} value={formatBirr(quote.priceMonth)} />
           <Stat label={W.planPrice} value={formatBirr(quote.planPrice)} />
+          {quote.vatRate ? <p className="text-xs text-muted-foreground sm:col-span-3">Prices include {Math.round(quote.vatRate * 100)}% VAT.</p> : null}
         </div>
       ) : null}
 

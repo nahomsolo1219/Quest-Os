@@ -19,6 +19,7 @@ export const PRICING_FIELDS: FieldGroup[] = [
   ] },
   { title: "Formula", fields: [
     { path: "marginFloor", label: "Margin floor", kind: "pct", unit: "%" },
+    { path: "vatRate", label: "VAT added to client prices", kind: "pct", unit: "%" },
     { path: "serviceDaysPerMonth", label: "Service days per month", kind: "int" },
     { path: "menuDaysPerWeek", label: "Menu days in the rotation week", kind: "int" },
     { path: "roundMonthTo", label: "Round monthly price to", kind: "int", unit: "ETB" },

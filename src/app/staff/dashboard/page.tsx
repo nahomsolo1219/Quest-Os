@@ -43,6 +43,7 @@ export default async function DashboardPage() {
           <div>
             <Stat label={S.collected} value={formatBirr(k.collected)} />
             {collectedShare !== null ? <p className="mt-1 text-xs text-muted-foreground">{pct(collectedShare)} of invoiced</p> : null}
+            {k.vatCollected > 0 ? <p className="text-xs text-muted-foreground">Includes {formatBirr(k.vatCollected)} VAT</p> : null}
           </div>
           <Stat label={S.invoiced} value={formatBirr(k.invoiced)} />
           <div>

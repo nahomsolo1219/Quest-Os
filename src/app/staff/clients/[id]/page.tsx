@@ -171,8 +171,8 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
                   <Row label="Billing">{sub.billingPeriod === "weekly" ? "Weekly" : "Monthly"} · {sub.termMonths} month term</Row>
                   <Row label="Dates">{formatDate(sub.startDate, "long")} – {formatDate(sub.endDate, "long")}</Row>
                   {sub.isQuickStart ? <Row label="Quick start period">until {sub.quickStartPeriodEnd ? formatDate(sub.quickStartPeriodEnd, "long") : "—"}</Row> : null}
-                  <Row label="Price per day">{formatBirr(sub.priceDayBirr)}</Row>
-                  <Row label="Plan price per month">{formatBirr(sub.planPriceBirr)}</Row>
+                  <Row label="Price per day (incl. VAT)">{formatBirr(sub.priceDayBirr)}</Row>
+                  <Row label="Plan price per month (incl. VAT)">{formatBirr(sub.planPriceBirr)}</Row>
                   <Row label="Monthly discount">{sub.discountMonthBirr ? `${formatBirr(sub.discountMonthBirr)} (${sub.discountReason ?? ""})` : "None"}</Row>
                   <Row label="Price locked until">{formatDate(sub.priceLockedUntil, "long")}</Row>
                   <Row label="Swap limit">{d.package.swapLimit}</Row>

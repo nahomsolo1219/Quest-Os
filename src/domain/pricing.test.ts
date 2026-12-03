@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { periodAmount, priceClient, priceFromFoodDay, priceLockedUntil, quickStartAmount } from "./pricing";
+import { periodAmount, priceClient, priceFromFoodDay, priceLockedUntil, quickStartAmount, vatIncluded } from "./pricing";
 import { indexIngredients, resolveMeal } from "./recipes";
 import { seedIngredients, seedMeals } from "./seed-domain";
-import { DEFAULT_PRICING as P, DEFAULT_SCHEDULE } from "./settings";
+import { DEFAULT_PRICING, DEFAULT_SCHEDULE } from "./settings";
+
+// The formula checks below are before VAT; VAT has its own tests at the end.
+const P = { ...DEFAULT_PRICING, vatRate: 0 };
 import { SEED_INGREDIENTS } from "./seed-data";
 import { mealDatesForWeek } from "./schedule";
 import type { Ingredient, ResolvedMeal } from "./types";
@@ -100,5 +103,33 @@ describe("quick start, periods and price lock", () => {
     expect(priceLockedUntil("2026-10-26")).toBe("2027-02-26");
     expect(priceLockedUntil("2026-10-31")).toBe("2027-02-28");
     expect(priceLockedUntil("2026-10-26", 2)).toBe("2026-12-26");
+  });
+});
+
+describe("VAT", () => {
+  it("defaults to 15% and is added to the day price before the month is rounded", () => {
+    expect(DEFAULT_PRICING.vatRate).toBe(0.15);
+    const r = priceFromFoodDay(1665, "daily", 0, DEFAULT_PRICING);
+    expect(r.priceDayExVat).toBeCloseTo(2246.011396, 5);
+    expect(r.priceDay).toBeCloseTo(2246.011396 * 1.15, 5); // 2,582.913105
+    expect(r.priceDayBirr).toBe(2583);
+    // 2,582.913105 × 26 = 67,155.74 -> nearest 100 = 67,200
+    expect(r.priceMonth).toBe(67200);
+    expect(r.planPrice).toBe(67200);
+  });
+
+  it("adds VAT to the package service fee too", () => {
+    expect(priceFromFoodDay(1665, "daily", 1500, DEFAULT_PRICING).planPrice).toBe(67200 + 1725);
+  });
+
+  it("quick start uses the VAT-inclusive day price", () => {
+    const r = priceFromFoodDay(1665, "daily", 0, DEFAULT_PRICING);
+    expect(quickStartAmount(r.priceDay, 6)).toBe(15500); // 2,582.91 × 6 = 15,497.48
+  });
+
+  it("vatIncluded finds the VAT inside an inclusive amount", () => {
+    expect(vatIncluded(57500, 0.15)).toBe(7500);
+    expect(vatIncluded(15500, 0.15)).toBe(2022); // 15,500 − 13,478
+    expect(vatIncluded(15500, 0)).toBe(0);
   });
 });

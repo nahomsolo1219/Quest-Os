@@ -18,7 +18,7 @@ export const S = {
   macros: "Daily macros",
   sizeNote: (kcal: number) => `We cook to ${kcal.toLocaleString("en-US")} kcal a day: three meals and a snack. Our nutritionist confirms it within 48 hours of sign-up.`,
   price: "Indicative price",
-  priceNote: "Essential plan, daily delivery, per month",
+  priceNote: "Essential plan, daily delivery, per month, VAT included",
   priceMissing: "Prices are being updated — we'll confirm your price at sign-up.",
   priceLoading: "Checking today's price…",
   cta: "Start my plan",

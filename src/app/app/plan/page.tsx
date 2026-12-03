@@ -45,7 +45,7 @@ export default async function PlanPage() {
             <h2 className="text-lg font-semibold">{p.package.name}</h2>
             <StatusBadge status={sub.status}>{T.plan.status[sub.status] ?? sub.status}</StatusBadge>
           </div>
-          <Row label={T.plan.price}><span className="tabular">{formatBirr(sub.planPriceBirr - sub.discountMonthBirr)}</span> / month</Row>
+          <Row label={T.plan.price}><span className="tabular">{formatBirr(sub.planPriceBirr - sub.discountMonthBirr)}</span> / month, {T.plan.vatIncluded}</Row>
           <p className="border-b py-2 text-xs text-muted-foreground">{T.plan.priceLock(formatDate(sub.priceLockedUntil, "long"))}</p>
           <Row label={T.plan.delivery}>{DELIVERY_LABELS[sub.deliveryOption]}</Row>
           <Row label={T.plan.billing}>{sub.billingPeriod === "weekly" ? "Weekly" : "Monthly"}</Row>
