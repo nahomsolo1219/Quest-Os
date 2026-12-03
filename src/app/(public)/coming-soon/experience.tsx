@@ -37,7 +37,7 @@ function useSampleName(active: boolean) {
   return SAMPLE_NAMES[i];
 }
 
-function MealLabel({ meal, name, joined, position }: { meal: Meal; name: string; joined: boolean; position: number | null }) {
+export function MealLabel({ meal, name, joined, position }: { meal: Meal; name: string; joined: boolean; position: number | null }) {
   const typed = name.trim();
   const sample = useSampleName(!typed);
   return (
@@ -81,7 +81,7 @@ function MealLabel({ meal, name, joined, position }: { meal: Meal; name: string;
   );
 }
 
-function Pills<T extends string>({ name, legend, value, onChange, options }: {
+export function Pills<T extends string>({ name, legend, value, onChange, options }: {
   name: string; legend: string; value: T; onChange: (v: T) => void; options: { value: T; label: string }[];
 }) {
   return (
@@ -131,7 +131,7 @@ export function Experience({ source, daysLeft }: { source: string | null; daysLe
         <h1 className={styles.headline}>Healthy meals made for your&nbsp;goal.</h1>
         <p className={styles.amharic} lang="am">ምግብዎ፣ በግብዎ ልክ።</p>
         <p className={styles.lede}>
-          Fresh, ready-to-eat meals delivered in Addis Ababa. Weighed to your calories and protein, planned by coaches Dagi and Kidus. Fasting menu included.
+          Fresh, ready-to-eat meals delivered in Addis Ababa. Weighed to your calories and protein, portioned by our nutritionist. Fasting menu included.
         </p>
       </div>
 
