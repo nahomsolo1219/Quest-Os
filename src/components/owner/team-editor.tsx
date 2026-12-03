@@ -57,7 +57,7 @@ function AddStaff() {
             <div className="space-y-1.5"><Label htmlFor="new-username">Username</Label>
               <Input id="new-username" className="h-11" required autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="e.g. kitchen or selam"
                 value={v.username} onChange={(e) => setV({ ...v, username: e.target.value.toLowerCase().replace(/\s/g, "") })} /></div>
-            <div className="space-y-1.5"><Label htmlFor="new-email">Email <span className="font-normal text-muted-foreground">(optional)</span></Label>
+            <div className="space-y-1.5"><Label htmlFor="new-email">Email <span className="font-normal text-muted-foreground">(optional, for &quot;Forgot password&quot;)</span></Label>
               <Input id="new-email" type="email" className="h-11" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} /></div>
             <div className="space-y-1.5"><Label htmlFor="new-password">Password</Label>
               <Input id="new-password" type="text" autoComplete="new-password" minLength={8} required className="h-11" value={v.password} onChange={(e) => setV({ ...v, password: e.target.value })} />
@@ -73,7 +73,7 @@ function AddStaff() {
 
 function StaffCard({ s }: { s: StaffRow }) {
   const { run, pending } = useAction();
-  const [edit, setEdit] = useState({ name: s.name, username: s.username ?? "", roles: s.roles.filter((r) => ROLES.some((x) => x.id === r)) });
+  const [edit, setEdit] = useState({ name: s.name, username: s.username ?? "", email: s.email ?? "", roles: s.roles.filter((r) => ROLES.some((x) => x.id === r)) });
   const [pw, setPw] = useState("");
   const [open, setOpen] = useState<null | "edit" | "password">(null);
   const idp = `staff-${s.id}`;
@@ -107,6 +107,8 @@ function StaffCard({ s }: { s: StaffRow }) {
             <div className="space-y-1.5"><Label htmlFor={`${idp}-username`}>Username</Label>
               <Input id={`${idp}-username`} className="h-11" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={edit.username}
                 onChange={(e) => setEdit({ ...edit, username: e.target.value.toLowerCase().replace(/\s/g, "") })} /></div>
+            <div className="space-y-1.5 sm:col-span-2"><Label htmlFor={`${idp}-email`}>Email <span className="font-normal text-muted-foreground">(optional, for &quot;Forgot password&quot; emails)</span></Label>
+              <Input id={`${idp}-email`} type="email" className="h-11" value={edit.email} onChange={(e) => setEdit({ ...edit, email: e.target.value })} /></div>
           </div>
           <RolePicker idp={`${idp}-role`} value={edit.roles} onChange={(roles) => setEdit({ ...edit, roles })} />
           <Button type="submit" className="h-11" disabled={pending || edit.roles.length === 0}>Save</Button>
