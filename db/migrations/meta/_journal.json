@@ -43,6 +43,13 @@
       "when": 1793104084345,
       "tag": "0005_tour_progress",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796275461835,
+      "tag": "0006_staff_username",
+      "breakpoints": true
     }
   ]
 }

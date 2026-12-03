@@ -49,6 +49,7 @@ export const PERMISSIONS = {
   "clients.writeOwn": [CL], // limited fields: address, landmark, telegram opt-in
   "clients.createLead": [O, OP], // + anon through sign-up
   "clients.resetPassword": [O, OP],
+  "staff.manage": [O], // Team page: add staff, usernames, roles, reset passwords, switch off (D701)
   // consultations, nutrition profiles
   "nutrition.read": [O, OP, N],
   "nutrition.write": [N],

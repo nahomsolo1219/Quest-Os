@@ -11,6 +11,8 @@ export const user = pgTable("user", {
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
   phoneNumber: text("phone_number").unique(),
+  /** Staff sign-in name (lowercase), used instead of an email on the staff login (D701). */
+  username: text("username").unique(),
   phoneNumberVerified: boolean("phone_number_verified").notNull().default(false),
   roles: roleEnum("roles").array().notNull().default(sql`'{}'::role[]`),
   isDemo: isDemo(),
