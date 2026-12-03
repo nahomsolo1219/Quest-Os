@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { PhoneInput } from "@/components/public/phone-input";
 import { joinWaitlistAction } from "./actions";
-import { Logo } from "@/components/shell/logo";
-import { mealFor, type Fasting, type Goal, type Meal } from "./boxes";
+import type { Fasting, Goal } from "./boxes";
 import styles from "./experience.module.css";
 
 const GOALS: { value: Goal; label: string }[] = [
@@ -13,73 +12,6 @@ const GOALS: { value: Goal; label: string }[] = [
   { value: "healthy", label: "Eat better" },
   { value: "build", label: "Build muscle" },
 ];
-const FASTING: { value: Fasting; label: string }[] = [
-  { value: "none", label: "I don’t fast" },
-  { value: "wed_fri", label: "Wednesdays and Fridays" },
-  { value: "seasons", label: "Wed, Fri and fasting seasons" },
-];
-
-const SAMPLE_NAMES = ["Selam", "Dawit", "Hana", "Yonas", "Meron", "Abel", "Kidist", "Natnael", "Liya", "Bereket"];
-
-/** Handwritten value that "writes itself in" whenever the text changes. */
-function Hand({ text, className }: { text: string; className?: string }) {
-  return <span key={text} className={`${styles.hand} ${styles.write} ${className ?? ""}`}>{text}</span>;
-}
-
-/** Until the visitor types, the client-name line cycles through sample names. */
-function useSampleName(active: boolean) {
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    if (!active || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t = setInterval(() => setI((n) => (n + 1) % SAMPLE_NAMES.length), 2400);
-    return () => clearInterval(t);
-  }, [active]);
-  return SAMPLE_NAMES[i];
-}
-
-function MealLabel({ meal, name, joined, position }: { meal: Meal; name: string; joined: boolean; position: number | null }) {
-  const typed = name.trim();
-  const sample = useSampleName(!typed);
-  return (
-    <figure className={styles.sleeve} aria-label={`Example meal label: ${meal.name}, ${meal.kcal} kcal, ${meal.protein} g protein, ${meal.carbs} g carbs, ${meal.fat} g fat.`}>
-      <div className={styles.label}>
-        <div className={styles.labelTop}>
-          <Logo variant="horizontal" height={26} />
-          <span className={styles.labelTag}>Meal</span>
-        </div>
-        <p className={styles.small}>Food item name</p>
-        <p className={styles.dish}><Hand text={meal.name} /></p>
-        <div className={styles.macros}>
-          <div className={`${styles.box} ${styles.kcalBox}`}>
-            <span className={styles.small}>Calories</span>
-            <span><Hand text={String(meal.kcal)} className={styles.kcal} /> kcal</span>
-          </div>
-          {([["Protein", meal.protein], ["Carbs", meal.carbs], ["Fat", meal.fat]] as const).map(([k, v]) => (
-            <div key={k} className={styles.box}>
-              <span><Hand text={String(v)} className={styles.gram} /> g</span>
-              <span className={styles.small}>{k}</span>
-            </div>
-          ))}
-        </div>
-        <div className={styles.lines}>
-          <span className={styles.checks}>
-            <span className={styles.cb} /> Breakfast <span className={`${styles.cb} ${styles.cbOn}`} aria-hidden>✓</span> Lunch <span className={styles.cb} /> Dinner
-          </span>
-          <span className={styles.line}><span className={styles.small}>Client name</span><Hand text={typed || sample} className={typed ? undefined : styles.sample} /></span>
-          <span className={styles.line}><span className={styles.small}>Size</span><Hand text={meal.size} /></span>
-          <span className={styles.line}><span className={styles.small}>Made</span><span className={styles.hand}>7 Dec</span></span>
-          <span className={styles.line}><span className={styles.small}>Eat by</span><span className={styles.hand}>2 Dec</span></span>
-        </div>
-        <p className={styles.keep}>Keep 0–5°C | Reheat hot</p>
-        <span className={`${styles.stamp} ${joined ? styles.stampOn : ""}`} aria-hidden={!joined}>
-          <span className={styles.stampSmall}>Waitlist</span>
-          <span className={styles.stampNo}>{position ? `No. ${position}` : "Saved"}</span>
-        </span>
-      </div>
-      <figcaption className={styles.note}>Example meal. Our nutritionist sets your real portions.</figcaption>
-    </figure>
-  );
-}
 
 function Pills<T extends string>({ name, legend, value, onChange, options }: {
   name: string; legend: string; value: T; onChange: (v: T) => void; options: { value: T; label: string }[];
@@ -101,14 +33,14 @@ function Pills<T extends string>({ name, legend, value, onChange, options }: {
 
 export function Experience({ source, daysLeft }: { source: string | null; daysLeft: number }) {
   const [goal, setGoal] = useState<Goal>("healthy");
-  const [fasting, setFasting] = useState<Fasting>("none");
+  const [fasts, setFasts] = useState(false);
+  const fasting: Fasting = fasts ? "wed_fri" : "none";
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [website, setWebsite] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [joined, setJoined] = useState<{ position: number | null } | null>(null);
   const [pending, start] = useTransition();
-  const meal = mealFor(goal, fasting);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -121,44 +53,38 @@ export function Experience({ source, daysLeft }: { source: string | null; daysLe
   }
 
   return (
-    <div className={styles.stage}>
-      <div className={styles.labelCol}>
-        <h2 className={styles.trayTitle}>{joined ? "You’re on the waitlist" : "Every meal comes with a label like this"}</h2>
-        <MealLabel meal={meal} name={name} joined={!!joined} position={joined?.position ?? null} />
-      </div>
-
-      <div className={styles.copy}>
-        <h1 className={styles.headline}>Healthy meals made for your&nbsp;goal.</h1>
+    <div className="mx-auto flex w-full max-w-lg flex-col gap-8 text-[#2E3830]">
+      <div className="text-center">
+        <h1 className={`${styles.headline} mx-auto`}>Macros on point. Food that actually slaps.</h1>
         <p className={styles.amharic} lang="am">ምግብዎ፣ በግብዎ ልክ።</p>
-        <p className={styles.lede}>
-          Fresh, ready-to-eat meals delivered in Addis Ababa. Weighed to your calories and protein, planned by Dagi and Kidus. Fasting menu included.
-        </p>
+        <p className={`${styles.lede} mx-auto`}>Fresh meals weighed to your calories and protein, delivered in Addis Ababa.</p>
       </div>
 
-      <div className={styles.formCol}>
+      <div className="rounded-3xl bg-[#F3F9EB] p-5 shadow-sm sm:p-7">
         {joined ? (
           <div className={styles.done} role="status">
             <h2 className={styles.formTitle}>{joined.position ? `You’re number ${joined.position} on the waitlist.` : "You’re on the waitlist."}</h2>
             <p>We’ll message you on WhatsApp before we open on Monday 7 December.</p>
-            <p className={styles.doneLinks}>
-              <Link href="/calculator">Find my exact calories</Link>
-            </p>
+            <p className={styles.doneLinks}><Link href="/calculator">Find my exact calories</Link></p>
           </div>
         ) : (
           <form onSubmit={submit} noValidate className={styles.form}>
             <p className={styles.opens}>
-              We open Monday 7 December{daysLeft > 0 ? `, in ${daysLeft} ${daysLeft === 1 ? "day" : "days"}` : ""}. Waitlist members get first access.
+              We open Monday 7 December{daysLeft > 0 ? `, in ${daysLeft} ${daysLeft === 1 ? "day" : "days"}` : ""}.
             </p>
-            <div className={styles.fields}>
-              <label className={styles.field}>
-                <span>Your name</span>
-                <input className={styles.input} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required />
-              </label>
-              <label className={styles.field}>
-                <span>WhatsApp number</span>
-                <PhoneInput placeholder="9XX XXX XXX" value={phone} onChange={(e) => setPhone(e.target.value)} required />
-              </label>
-            </div>
+            <label className={styles.field}>
+              <span>Your name</span>
+              <input className={styles.input} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required />
+            </label>
+            <label className={styles.field}>
+              <span>WhatsApp number</span>
+              <PhoneInput placeholder="9XX XXX XXX" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+            </label>
+            <Pills name="goal" legend="Your goal" value={goal} onChange={setGoal} options={GOALS} />
+            <label className={styles.check}>
+              <input type="checkbox" checked={fasts} onChange={(e) => setFasts(e.target.checked)} />
+              I fast on Wednesdays and Fridays
+            </label>
             <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" value={website} onChange={(e) => setWebsite(e.target.value)} />
             {error ? <p className={styles.error} role="alert">{error}</p> : null}
             <button type="submit" disabled={pending} className={styles.submit}>{pending ? "Joining…" : "Join the free waitlist"}</button>
@@ -166,14 +92,6 @@ export function Experience({ source, daysLeft }: { source: string | null; daysLe
           </form>
         )}
       </div>
-
-      {joined ? null : (
-        <div className={styles.controls}>
-          <p className={styles.controlsTitle}>Make the label yours</p>
-          <Pills name="goal" legend="What are you working toward?" value={goal} onChange={setGoal} options={GOALS} />
-          <Pills name="fasting" legend="Do you fast?" value={fasting} onChange={setFasting} options={FASTING} />
-        </div>
-      )}
     </div>
   );
 }
