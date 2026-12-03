@@ -9,8 +9,12 @@ export const metadata = { title: "Sign in" };
 // DEMO_MODE is read per request (the demo copy shares the production build).
 export const dynamic = "force-dynamic";
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const { next } = await searchParams;
+/** Demo links for partners show only the roles they need: /login?for=delivery → the rider and the clients. */
+const PARTNER_ROLES: Record<string, string[]> = { delivery: ["Rider", "Client"] };
+
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; for?: string }> }) {
+  const { next, for: partner } = await searchParams;
+  const only = isDemoMode() && partner ? PARTNER_ROLES[partner] : undefined;
   const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : undefined;
   return (
     <div className="min-h-dvh bg-leaf">
@@ -20,14 +24,18 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <h1 className="mt-4 text-2xl font-bold tracking-tight text-primary">{S.title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{S.intro}</p>
       </div>
-      {isDemoMode() ? <TryARole accounts={DEMO_ACCOUNTS} /> : null}
-      <div className="rounded-2xl border bg-card p-4 shadow-lg sm:p-6">
-        <LoginForm next={safeNext} />
-      </div>
-      <p className="text-center text-sm text-forest">
-        {S.noAccount}{" "}
-        <Link className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4" href="/signup">{S.signup}</Link>
-      </p>
+      {isDemoMode() ? <TryARole accounts={only ? DEMO_ACCOUNTS.filter((a) => only.includes(a.role)) : DEMO_ACCOUNTS} /> : null}
+      {only ? null : (
+        <>
+          <div className="rounded-2xl border bg-card p-4 shadow-lg sm:p-6">
+            <LoginForm next={safeNext} />
+          </div>
+          <p className="text-center text-sm text-forest">
+            {S.noAccount}{" "}
+            <Link className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4" href="/signup">{S.signup}</Link>
+          </p>
+        </>
+      )}
     </main>
     </div>
   );
