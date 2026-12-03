@@ -63,6 +63,7 @@ export const T = {
     dates: "Dates",
     price: "Plan price",
     priceLock: (d: string) => `Price locked until ${d}`,
+    vatIncluded: "VAT included",
     swaps: (used: number, limit: number) => `${used} of ${limit} standing swaps used`,
     status: { pending_payment: "Waiting for payment", active: "Active", paused: "Paused", ended: "Ended", cancelled: "Cancelled" } as Record<string, string>,
     noPlan: "No plan yet.",
@@ -124,6 +125,7 @@ export const T = {
     done: (end: string) => `Plan paused. It now ends on ${end}.`,
   },
   payments: {
+    vat: (amount: string) => `Includes ${amount} VAT`,
     title: "Payments",
     none: "No invoices yet.",
     noneHint: "Your first invoice appears here once your plan is set. If prices are still being updated, operations will contact you.",

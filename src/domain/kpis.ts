@@ -1,5 +1,6 @@
 // Owners' dashboard KPIs (module 13), meal rating averages and clients needing attention.
 import type { PricingSettings, ScheduleSettings } from "./settings";
+import { vatIncluded } from "./pricing";
 import { addDays, addisDate, addisTime, monthEndOf, monthStartOf, weekStartOf } from "./time";
 import type { ClientStatus, DateStr, DropStatus, InvoiceStatus, PaymentStatus, SubscriptionStatus } from "./types";
 
@@ -20,7 +21,7 @@ export type KpiInput = {
   payments: { amountBirr: number; status: PaymentStatus; confirmedOn: DateStr | null }[];
   purchases: { totalPriceBirr: number; purchasedOn: DateStr }[];
   drops: { dropDate: DateStr; status: DropStatus; kind: "delivery" | "pickup"; deliveredAt: Date | null }[];
-  pricing: Pick<PricingSettings, "fixedCostsPerMonthBirr" | "consultPerMonthBirr" | "dropCostBirr">;
+  pricing: Pick<PricingSettings, "fixedCostsPerMonthBirr" | "consultPerMonthBirr" | "dropCostBirr"> & { vatRate?: number };
   schedule: Pick<ScheduleSettings, "deliveryDeadlineTime">;
 };
 
@@ -35,9 +36,11 @@ export type DashboardKpis = {
   invoiced: number;
   collected: number;
   foodCost: number;
-  /** food cost ÷ collected, null when nothing was collected */
+  /** VAT inside the collected amount (owed to the tax authority, not revenue) */
+  vatCollected: number;
+  /** food cost ÷ collected before VAT, null when nothing was collected */
   foodCostPct: number | null;
-  /** collected − food cost − fixed costs − consult × active clients − delivery drops × drop cost */
+  /** collected before VAT − food cost − fixed costs − consult × active clients − delivery drops × drop cost */
   marginEstimate: number;
   deliveryCost: number;
   /** delivered on the drop date by the deadline ÷ delivery drops due so far this month; null when none */
@@ -67,6 +70,8 @@ export function dashboardKpis(i: KpiInput): DashboardKpis {
     .reduce((sum, s) => sum + s.planPriceBirr - s.discountMonthBirr, 0);
   const invoiced = i.invoices.filter((x) => x.status !== "void" && inMonth(x.issuedOn)).reduce((s, x) => s + x.amountBirr, 0);
   const collected = i.payments.filter((p) => p.status === "confirmed" && inMonth(p.confirmedOn)).reduce((s, p) => s + p.amountBirr, 0);
+  const vatCollected = vatIncluded(collected, i.pricing.vatRate ?? 0);
+  const collectedNet = collected - vatCollected;
   const foodCost = i.purchases.filter((p) => inMonth(p.purchasedOn)).reduce((s, p) => s + p.totalPriceBirr, 0);
 
   const deliveryDrops = i.drops.filter((d) => d.kind === "delivery" && inMonth(d.dropDate));
@@ -87,8 +92,9 @@ export function dashboardKpis(i: KpiInput): DashboardKpis {
     invoiced,
     collected,
     foodCost,
-    foodCostPct: collected > 0 ? foodCost / collected : null,
-    marginEstimate: collected - foodCost - i.pricing.fixedCostsPerMonthBirr - i.pricing.consultPerMonthBirr * activeClients - deliveryCost,
+    vatCollected,
+    foodCostPct: collectedNet > 0 ? foodCost / collectedNet : null,
+    marginEstimate: collectedNet - foodCost - i.pricing.fixedCostsPerMonthBirr - i.pricing.consultPerMonthBirr * activeClients - deliveryCost,
     deliveryCost,
     onTimePct: due.length ? onTime / due.length : null,
     quickStartsThisWeek: i.subscriptions.filter((s) => s.isQuickStart && s.status !== "cancelled" && s.startDate >= weekStart && s.startDate <= weekEnd).length,

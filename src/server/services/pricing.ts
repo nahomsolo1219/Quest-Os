@@ -61,7 +61,7 @@ export async function quotePrice(db: DbOrTx, q: QuoteInput, today: DateStr): Pro
 
 /**
  * Price per portion of the extra-protein add-on for a slot at a profile (SWP-07): the add-on's ingredient cost
- * × (1 + buffer) ÷ (1 − margin floor), rounded up to 10 ETB. The meal in a slot changes with the rotation, so the
+ * × (1 + buffer) ÷ (1 − margin floor) × (1 + VAT), rounded up to 10 ETB. The meal in a slot changes with the rotation, so the
  * cost is averaged over the 7 rotation days. Null when a needed price is missing or the slot has no protein.
  */
 export async function extraProteinQuote(db: DbOrTx, profile: Profile, slot: Slot, today: DateStr): Promise<number | null> {
@@ -88,5 +88,5 @@ export async function extraProteinQuote(db: DbOrTx, profile: Profile, slot: Slot
   }
   if (costs.length === 0) return null;
   const avg = costs.reduce((x, y) => x + y, 0) / costs.length;
-  return extraProteinPrice(avg, 0, settings.pricing.marginFloor);
+  return extraProteinPrice(avg, 0, settings.pricing.marginFloor, settings.pricing.vatRate);
 }

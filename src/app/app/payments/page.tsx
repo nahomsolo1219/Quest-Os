@@ -6,6 +6,8 @@ import { PayForm } from "@/components/client/pay-form";
 import { requirePageActor, serviceCtx } from "@/server/session";
 import { myInvoices } from "@/server/services/client-app";
 import { formatBirr } from "@/domain/money";
+import { vatIncluded } from "@/domain/pricing";
+import { loadSettings } from "@/server/services/settings";
 import { formatDate } from "@/domain/time";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -18,7 +20,8 @@ export const metadata = { title: "Payments" };
 export default async function PaymentsPage() {
   const actor = await requirePageActor("client");
   const ctx = await serviceCtx(actor);
-  const invoices = await myInvoices(ctx);
+  const [invoices, settings] = await Promise.all([myInvoices(ctx), loadSettings(ctx.db)]);
+  const vatRate = settings.pricing.vatRate;
   // issued first (earliest due first), then the rest newest first
   const toPay = invoices.filter((i) => i.status === "issued").sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime());
   const rest = invoices.filter((i) => i.status !== "issued");
@@ -39,6 +42,7 @@ export default async function PaymentsPage() {
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{T.payments.kinds[inv.kind]} · {T.payments.period(formatDate(inv.periodStart), formatDate(inv.periodEnd))}</p>
                 <p className="stat-number text-3xl">{formatBirr(inv.amountBirr)}</p>
                 <p className="text-xs text-muted-foreground">{inv.serviceDays} service days{inv.creditAppliedBirr ? ` · credit ${formatBirr(inv.creditAppliedBirr)} applied` : ""}</p>
+                {vatRate > 0 ? <p className="text-xs text-muted-foreground">{T.payments.vat(formatBirr(vatIncluded(inv.amountBirr, vatRate)))}</p> : null}
               </div>
               <StatusBadge status={inv.status} tone={inv.status === "issued" && inv.dueAt < ctx.now ? "bad" : undefined}>{T.payments.status[inv.status]}</StatusBadge>
             </div>

@@ -46,7 +46,7 @@ export const S = {
   quote: "Your price",
   quoteLoading: "Working out your price…",
   priceMissing: "Prices are being updated — we can't confirm your price yet. We'll still create your account and contact you as soon as your plan can be priced.",
-  planMonth: "per month",
+  planMonth: "per month, VAT included",
   firstPayment: (amount: string, days: number, start: string) => `First payment ${amount} for ${days} service days from ${start}.`,
   capacity: (date: string) => `The kitchen is full for tomorrow's quick starts. Your first meals would be on ${date}.`,
   mondayNote: "Your first invoice appears in the app after sign-up, due by Thursday 18:00.",

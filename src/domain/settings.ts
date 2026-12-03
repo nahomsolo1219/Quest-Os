@@ -26,6 +26,8 @@ export const pricingSettingsSchema = z.object({
   priceLockMonths: z.number().int().positive(),
   quickStartRoundTo: z.number().int().positive(),
   extraProteinGrams: z.number().int().positive(),
+  /** VAT added on top of every client price (Ethiopia: 15%). Client prices and invoices include it. */
+  vatRate: pct,
 });
 export type PricingSettings = z.infer<typeof pricingSettingsSchema>;
 
@@ -47,6 +49,7 @@ export const DEFAULT_PRICING: PricingSettings = {
   priceLockMonths: 4,
   quickStartRoundTo: 10,
   extraProteinGrams: 50,
+  vatRate: 0.15,
 };
 
 export const nutritionSettingsSchema = z.object({

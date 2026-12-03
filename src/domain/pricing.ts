@@ -24,7 +24,11 @@ export type PriceBreakdown = {
   deliveryDay: number;
   consultDay: number;
   fixedDay: number;
-  /** unrounded price per service day */
+  /** unrounded price per service day before VAT */
+  priceDayExVat: number;
+  /** VAT rate applied (settings.pricing.vatRate) */
+  vatRate: number;
+  /** unrounded price per service day, VAT included */
   priceDay: number;
   /** price_day rounded to whole birr (stored as price_day_birr) */
   priceDayBirr: number;
@@ -41,9 +45,10 @@ export type PriceResult = PriceBreakdown | { ok: false; missing: string[] };
  * delivery_day    = drops_per_month × drop_cost ÷ service_days_per_month
  * consult_day     = consult_per_month ÷ service_days_per_month
  * fixed_day       = fixed_costs_per_month ÷ (capacity_clients × service_days_per_month)
- * price_day       = (buffered_food_day + delivery_day + consult_day + fixed_day) ÷ (1 − margin_floor)
+ * price_day_ex    = (buffered_food_day + delivery_day + consult_day + fixed_day) ÷ (1 − margin_floor)
+ * price_day       = price_day_ex × (1 + vat_rate)                     (VAT, 15% by default; every client price includes it)
  * price_month     = round_to_nearest(price_day × service_days_per_month, 100)
- * plan_price      = price_month + plan_service_fee[package]
+ * plan_price      = price_month + round(plan_service_fee[package] × (1 + vat_rate))
  * Any ingredient without a price -> { ok: false, missing } (a client price cannot be published).
  */
 export function priceClient(i: PriceInput): PriceResult {
@@ -79,12 +84,24 @@ export function priceFromFoodDay(
   const deliveryDay = (s.dropsPerMonth[deliveryOption] * s.dropCostBirr) / s.serviceDaysPerMonth;
   const consultDay = s.consultPerMonthBirr / s.serviceDaysPerMonth;
   const fixedDay = s.fixedCostsPerMonthBirr / (s.capacityClients * s.serviceDaysPerMonth);
-  const priceDay = (bufferedFoodDay + deliveryDay + consultDay + fixedDay) / (1 - s.marginFloor);
+  const priceDayExVat = (bufferedFoodDay + deliveryDay + consultDay + fixedDay) / (1 - s.marginFloor);
+  const priceDay = withVat(priceDayExVat, s.vatRate);
   const priceMonth = roundToNearest(priceDay * s.serviceDaysPerMonth, s.roundMonthTo);
   return {
-    bufferedFoodDay, deliveryDay, consultDay, fixedDay, priceDay,
-    priceDayBirr: Math.round(priceDay), priceMonth, planPrice: priceMonth + serviceFeeMonthBirr,
+    bufferedFoodDay, deliveryDay, consultDay, fixedDay, priceDayExVat, vatRate: s.vatRate, priceDay,
+    priceDayBirr: Math.round(priceDay), priceMonth, planPrice: priceMonth + Math.round(withVat(serviceFeeMonthBirr, s.vatRate)),
   };
+}
+
+/** An amount before VAT plus VAT at the given rate (unrounded). */
+export function withVat(exVat: number, vatRate: number): number {
+  return exVat * (1 + vatRate);
+}
+
+/** The VAT inside a VAT-inclusive whole-birr amount, in whole birr (e.g. 57,500 at 15% -> 7,500). */
+export function vatIncluded(amountInclBirr: number, vatRate: number): number {
+  if (vatRate <= 0) return 0;
+  return amountInclBirr - Math.round(amountInclBirr / (1 + vatRate));
 }
 
 /** first_week_quick_start = price_day × service days, rounded to the nearest 10 (quickStartRoundTo). */

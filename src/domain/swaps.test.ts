@@ -113,6 +113,7 @@ describe("add-ons", () => {
     expect(extraProteinPrice(30, 0.15, 0.1)).toBe(40);
     expect(extraProteinPrice(36, 0.1, 0.1)).toBe(50); // 44
     expect(extraProteinPrice(90, 0, 0.1)).toBe(100); // exactly 100
+    expect(extraProteinPrice(90, 0, 0.1, 0.15)).toBe(120); // 100 + 15% VAT = 115 -> 120
     const priced = indexIngredients(seedIngredients({ "chicken-breast": 600 }));
     const cost = mealCost([{ ingredientId: "chicken-breast", qty: 50 }], priced).costBirr!;
     expect(extraProteinPrice(cost, 0.15, 0.1)).toBe(40);
