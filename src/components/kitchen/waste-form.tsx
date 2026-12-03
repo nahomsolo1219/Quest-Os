@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { logWasteAction } from "@/app/kitchen/actions";
 import type { PurchaseUnit } from "@/domain/types";
 import { units } from "./format";
+import { KT, type KLang } from "@/lib/kitchen-i18n";
 
 const REASONS = ["Spoiled", "Burnt", "Dropped", "Past eat-by", "Returned by client", "Other"];
 
@@ -22,7 +23,8 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
-export function WasteForm({ ingredients, today }: { ingredients: { id: string; name: string; unit: PurchaseUnit }[]; today: string }) {
+export function WasteForm({ ingredients, today, lang = "en" }: { ingredients: { id: string; name: string; unit: PurchaseUnit }[]; today: string; lang?: KLang }) {
+  const T = KT[lang];
   const form = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { ingredientId: "", reason: "", note: "", date: today } });
   const selected = ingredients.find((i) => i.id === form.watch("ingredientId"));
   const err = form.formState.errors;
@@ -31,43 +33,43 @@ export function WasteForm({ ingredients, today }: { ingredients: { id: string; n
       const reason = v.reason === "Other" || v.note ? [v.reason, v.note].filter(Boolean).join(": ") : v.reason;
       const r = await logWasteAction({ ingredientId: v.ingredientId, qty: v.qty, reason, date: v.date });
       if (r.ok) {
-        toast.success(`${r.data.ingredientName}: ${units(r.data.qtyUnits, r.data.unit)} logged as waste`);
+        toast.success(T.loggedAs(r.data.ingredientName, units(r.data.qtyUnits, r.data.unit)));
         form.reset({ ingredientId: "", reason: "", note: "", date: v.date });
       } else toast.error(r.error);
     })}>
       <div className="space-y-1.5">
-        <Label htmlFor="waste-ingredient">Ingredient</Label>
+        <Label htmlFor="waste-ingredient">{T.wasteIngredient}</Label>
         <select id="waste-ingredient" className="h-11 w-full rounded-md border bg-background px-3" {...form.register("ingredientId")}>
-          <option value="">Pick an ingredient</option>
+          <option value="">{T.pickIngredient}</option>
           {ingredients.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
         </select>
         {err.ingredientId ? <p className="text-sm text-danger">{err.ingredientId.message}</p> : null}
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="waste-qty">Amount{selected ? ` (${selected.unit === "piece" ? "pieces" : selected.unit})` : ""}</Label>
+        <Label htmlFor="waste-qty">{T.amount}{selected ? ` (${selected.unit === "piece" ? T.pieces : selected.unit})` : ""}</Label>
         <Input id="waste-qty" type="number" inputMode="decimal" min={0} step={selected?.unit === "piece" ? 1 : 0.05} className="h-11"
           {...form.register("qty", { valueAsNumber: true })} />
         {err.qty ? <p className="text-sm text-danger">{err.qty.message}</p> : null}
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="waste-reason">Reason</Label>
+        <Label htmlFor="waste-reason">{T.reason}</Label>
         <select id="waste-reason" className="h-11 w-full rounded-md border bg-background px-3" {...form.register("reason")}>
-          <option value="">Pick a reason</option>
-          {REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+          <option value="">{T.pickReason}</option>
+          {REASONS.map((r) => <option key={r} value={r}>{T.reasons[r] ?? r}</option>)}
         </select>
         {err.reason ? <p className="text-sm text-danger">{err.reason.message}</p> : null}
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="waste-note">Note (optional)</Label>
+        <Label htmlFor="waste-note">{T.note}</Label>
         <Input id="waste-note" className="h-11" maxLength={150} {...form.register("note")} />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="waste-date">Date</Label>
+        <Label htmlFor="waste-date">{T.date}</Label>
         <Input id="waste-date" type="date" max={today} defaultValue={today} className="h-11" {...form.register("date")} />
         {err.date ? <p className="text-sm text-danger">{err.date.message}</p> : null}
       </div>
       <div className="flex items-end">
-        <Button type="submit" className="h-11 w-full" disabled={form.formState.isSubmitting}>Log waste</Button>
+        <Button type="submit" className="h-11 w-full" disabled={form.formState.isSubmitting}>{T.logWaste}</Button>
       </div>
     </form>
   );

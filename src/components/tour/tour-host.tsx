@@ -7,7 +7,8 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { TourId, TourProgressMap, TourStatus } from "@/lib/tours";
 import { saveTourProgressAction } from "@/app/staff/tour/actions";
-import { TOURS } from "./tours";
+import { TOURS, tourDef } from "./tours";
+import { TOUR_T, type KLang } from "@/lib/kitchen-i18n";
 import type { TourContext, TourStep } from "./types";
 import { RUN_KEY, PAUSED_KEY, TOUR_NAV_EVENT, TOUR_START_EVENT, TOUR_STATE_EVENT, type TourStartDetail } from "./events";
 
@@ -58,7 +59,8 @@ function isPhone() { return window.innerWidth <= PHONE_MAX; }
  * (popover on laptops, bottom/top sheet on phones), Back / Next / Skip, progress saved per user.
  * Mounted once by the staff and client shells; state survives page changes in sessionStorage.
  */
-export function TourHost({ tours, progress, ctx }: { tours: TourId[]; progress: TourProgressMap; ctx: TourContext }) {
+export function TourHost({ tours, progress, ctx, lang = "en" }: { tours: TourId[]; progress: TourProgressMap; ctx: TourContext; lang?: KLang }) {
+  const tt = TOUR_T[lang];
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
@@ -69,7 +71,7 @@ export function TourHost({ tours, progress, ctx }: { tours: TourId[]; progress: 
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [cardPos, setCardPos] = useState<{ top: number; left: number; width: number; sheet?: "top" | "bottom" } | null>(null);
 
-  const def = run ? TOURS[run.tourId] : null;
+  const def = run ? tourDef(run.tourId, lang) : null;
   const step = def && run ? def.steps[run.step] : undefined;
   const total = def?.steps.length ?? 0;
 
@@ -81,7 +83,7 @@ export function TourHost({ tours, progress, ctx }: { tours: TourId[]; progress: 
 
   /** Moves to step `idx` of the current tour; resolves the next page from the current one first. */
   const goTo = useCallback((tourId: TourId, idx: number, dir: 1 | -1) => {
-    const d = TOURS[tourId];
+    const d = tourDef(tourId, lang);
     if (idx < 0) idx = 0;
     if (idx >= d.steps.length) return;
     const seen = run?.tourId === tourId ? { ...(run.seen ?? {}) } : {};
@@ -102,7 +104,7 @@ export function TourHost({ tours, progress, ctx }: { tours: TourId[]; progress: 
     if (href) seen[idx] = href;
     update({ tourId, step: idx, dir, href: href ?? undefined, seen });
     save(tourId, idx, "started");
-  }, [ctx, run, save, update]);
+  }, [ctx, run, save, update, lang]);
 
   const close = useCallback((status: TourStatus | "paused") => {
     if (run) {
@@ -122,7 +124,7 @@ export function TourHost({ tours, progress, ctx }: { tours: TourId[]; progress: 
     const first = tours[0];
     const p = progress[first];
     if (!p) goTo(first, 0, 1);
-    else if (p.status === "started") goTo(first, Math.min(p.step, TOURS[first].steps.length - 1), 1);
+    else if (p.status === "started") goTo(first, Math.min(p.step, tourDef(first, lang).steps.length - 1), 1);
     // run once on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -295,9 +297,9 @@ export function TourHost({ tours, progress, ctx }: { tours: TourId[]; progress: 
         >
           <div className="flex items-center justify-between gap-2">
             <span className="rounded-full bg-lime px-2.5 py-0.5 text-xs font-semibold text-forest tabular" data-tour-chip>
-              Tour · {run.step + 1} of {total}
+              {tt.step(run.step + 1, total)}
             </span>
-            <button type="button" onClick={() => close("paused")} aria-label="Close the tour (resume later from the menu)"
+            <button type="button" onClick={() => close("paused")} aria-label={tt.close}
               className="flex size-11 items-center justify-center rounded-lg text-mist/80 hover:bg-white/10 hover:text-white">
               <X className="size-5" aria-hidden />
             </button>
@@ -338,20 +340,20 @@ export function TourHost({ tours, progress, ctx }: { tours: TourId[]; progress: 
           <div className="mt-3 flex items-center gap-2">
             {!last ? (
               <button type="button" onClick={() => close("skipped")} className="h-11 rounded-lg px-3 text-sm font-medium text-mist/80 hover:bg-white/10 hover:text-white">
-                Skip tour
+                {tt.skip}
               </button>
             ) : null}
             <span className="flex-1" />
             {run.step > 0 ? (
               <button type="button" onClick={() => goTo(run.tourId, run.step - 1, -1)}
                 className="inline-flex h-11 items-center gap-1 rounded-lg border border-white/25 px-3 text-sm font-semibold text-white hover:bg-white/10">
-                <ChevronLeft className="size-4" aria-hidden />Back
+                <ChevronLeft className="size-4" aria-hidden />{tt.back}
               </button>
             ) : null}
             <button type="button" data-tour-primary
               onClick={() => (last ? close("completed") : goTo(run.tourId, run.step + 1, 1))}
               className="inline-flex h-11 items-center gap-1 rounded-lg bg-lime px-4 text-sm font-semibold text-forest hover:bg-lime/90 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none">
-              {last ? "Done" : "Next"}{last ? null : <ChevronRight className="size-4" aria-hidden />}
+              {last ? tt.done : tt.next}{last ? null : <ChevronRight className="size-4" aria-hidden />}
             </button>
           </div>
         </div>

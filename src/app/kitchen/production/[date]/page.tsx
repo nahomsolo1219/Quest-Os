@@ -4,15 +4,15 @@ import { PrintButton } from "@/components/kitchen/print-button";
 import { SheetNav } from "@/components/kitchen/sheet-nav";
 import { KitchenSheet, More, PhoneCards, WideTable } from "@/components/kitchen/sheet";
 import { TickBox } from "@/components/kitchen/tick-box";
-import { qty, SLOT_LABEL, units } from "@/components/kitchen/format";
+import { qty, units } from "@/components/kitchen/format";
 import { Badge } from "@/components/ui/badge";
 import { profileLabel } from "@/domain/format";
-import { formatDate } from "@/domain/time";
+import { kDate } from "@/lib/kitchen-i18n";
+import { kitchenT } from "@/server/kitchen-lang";
 import { cn } from "@/lib/utils";
 import { requirePageActor, serviceCtx } from "@/server/session";
 import { productionForDate } from "@/server/services/kitchen";
 import { cookDateParam } from "../../params";
-import { S } from "../../strings";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Production sheet" };
@@ -25,17 +25,18 @@ const isSwapPart = (name: string) => name.includes("→") || name.startsWith("Ex
 export default async function ProductionPage({ params }: { params: Promise<{ date: string }> }) {
   const date = await cookDateParam(params);
   const actor = await requirePageActor("owner", "operations", "kitchen");
-  const sheet = await productionForDate(await serviceCtx(actor), date);
+  const [sheet, { lang, T: S }] = await Promise.all([productionForDate(await serviceCtx(actor), date), kitchenT(actor)]);
+  const SLOT_LABEL = S.slots;
   const meals = [...new Map(sheet.rows.map((r) => [r.mealId, { mealId: r.mealId, mealName: r.mealName, slot: r.slot }])).values()];
   const tickId = (r: { mealId: string; partName: string; unit: string }) => `production:${date}:${r.mealId}|${r.partName}|${r.unit}`;
 
   return (
     <div className="mx-auto max-w-6xl">
-      <SheetNav date={date} current="production" />
+      <SheetNav date={date} current="production" lang={lang} />
       <KitchenSheet>
-        <PageHeader title={`${S.production} · ${formatDate(date, "long")}`}
-          description={sheet.mealsCount ? <span className="text-base print:text-sm">{sheet.mealsCount} meals for {sheet.clientsCount} clients{sheet.quickStartMeals ? <> · includes {sheet.quickStartMeals} quick-start meals ({sheet.quickStartClients} clients)</> : null}</span> : undefined}
-          actions={sheet.mealsCount ? <PrintButton tour="production-print" /> : null} />
+        <PageHeader title={`${S.production} · ${kDate(date, lang, "long")}`}
+          description={sheet.mealsCount ? <span className="text-base print:text-sm">{S.productionDesc(sheet.mealsCount, sheet.clientsCount)}{sheet.quickStartMeals ? S.includesQuickStart(sheet.quickStartMeals, sheet.quickStartClients) : null}</span> : undefined}
+          actions={sheet.mealsCount ? <PrintButton tour="production-print" label={S.print} /> : null} />
         {sheet.mealsCount === 0 ? (
           <EmptyState title={S.emptyDay}>{S.emptyDayBody}</EmptyState>
         ) : (
@@ -52,17 +53,17 @@ export default async function ProductionPage({ params }: { params: Promise<{ dat
                       const portions = r.perProfile.reduce((n, c) => n + c.count, 0);
                       return (
                         <li key={`${r.partName}|${r.unit}`} data-tour={mi === 0 && ri === 0 ? "production-first-meal" : undefined} className="flex items-start gap-2 p-3 has-[input:checked]:bg-success-soft">
-                          <TickBox id={tickId(r)} label={`Done: ${r.partName}`} className="-ml-2 -mt-1" />
+                          <TickBox id={tickId(r)} label={S.done(r.partName)} className="-ml-2 -mt-1" />
                           <div className="min-w-0 flex-1">
                             <div className="flex items-start justify-between gap-2">
                               <p className={cn("font-semibold leading-snug", isSwapPart(r.partName) && "text-warning")}>{r.partName}</p>
                               <p className="shrink-0 text-right font-bold tabular-nums">{qty(r.total, r.unit, true)}</p>
                             </div>
                             <p className="text-base text-muted-foreground">
-                              {portions} {portions === 1 ? "portion" : "portions"}
+                              {S.portions(portions)}
                               {r.quickStartCount > 0 ? <Badge variant="secondary" className="ml-2">QS {r.quickStartCount}</Badge> : null}
                             </p>
-                            <More summary="Per profile">
+                            <More summary={S.perProfile}>
                               <ul className="space-y-1">
                                 {r.perProfile.map((c) => (
                                   <li key={`${c.profile}|${c.qty}`} className="flex justify-between gap-2 tabular-nums">
@@ -85,9 +86,9 @@ export default async function ProductionPage({ params }: { params: Promise<{ dat
               <table className="w-full min-w-[640px] text-base lg:text-lg print:text-sm">
                 <thead className="bg-muted text-left print:bg-muted/60">
                   <tr>
-                    <th scope="col" className={cn(CELL, STICKY, "bg-muted")}>Part</th>
+                    <th scope="col" className={cn(CELL, STICKY, "bg-muted")}>{S.part}</th>
                     {sheet.profiles.map((p) => <th key={p} scope="col" className={cn(CELL, "whitespace-nowrap text-right print:whitespace-normal")}>{profileLabel(p)}</th>)}
-                    <th scope="col" className={cn(CELL, "text-right")}>Total</th>
+                    <th scope="col" className={cn(CELL, "text-right")}>{S.total}</th>
                   </tr>
                 </thead>
                 {meals.map((m, mi) => {
@@ -106,7 +107,7 @@ export default async function ProductionPage({ params }: { params: Promise<{ dat
                         <tr key={`${r.partName}|${r.unit}`} data-tour={mi === 0 && ri === 0 ? "production-first-meal" : undefined} className="border-t align-top has-[input:checked]:bg-success-soft">
                           <td className={cn("py-1 pr-3 pl-1 print:p-2", STICKY, "has-[input:checked]:bg-success-soft")}>
                             <div className="flex items-center gap-1 print:gap-1.5">
-                              <TickBox id={tickId(r)} label={`Done: ${r.partName}`} />
+                              <TickBox id={tickId(r)} label={S.done(r.partName)} />
                               <span className={isSwapPart(r.partName) ? "font-semibold text-warning" : ""}>{r.partName}</span>
                               {r.quickStartCount > 0 ? <Badge variant="secondary" className="ml-1">QS {r.quickStartCount}</Badge> : null}
                             </div>
@@ -145,9 +146,9 @@ export default async function ProductionPage({ params }: { params: Promise<{ dat
                 <table className="w-full min-w-[420px] text-base lg:text-lg print:text-sm">
                   <thead className="bg-muted text-left print:bg-muted/60">
                     <tr>
-                      <th scope="col" className={cn(CELL, STICKY, "bg-muted")}>Ingredient</th>
-                      <th scope="col" className={cn(CELL, "text-right")}>As weighed</th>
-                      <th scope="col" className={cn(CELL, "text-right")}>Purchase units</th>
+                      <th scope="col" className={cn(CELL, STICKY, "bg-muted")}>{S.ingredient}</th>
+                      <th scope="col" className={cn(CELL, "text-right")}>{S.asWeighed}</th>
+                      <th scope="col" className={cn(CELL, "text-right")}>{S.purchaseUnits}</th>
                     </tr>
                   </thead>
                   <tbody>
