@@ -9,6 +9,7 @@ import { and, eq } from "drizzle-orm";
 import { db as sharedDb, type Db, type DbOrTx } from "../../db/client";
 import * as schema from "../../db/schema";
 import type { Role } from "../domain/types";
+import { resetPasswordEmail, sendEmail } from "./email";
 
 /** Ethiopian mobile numbers in E.164 (+2519XXXXXXXX or +2517XXXXXXXX) */
 export const ETHIOPIAN_PHONE_RE = /^\+251[79]\d{8}$/;
@@ -24,6 +25,13 @@ function authSecret(): string {
   return "dev-only-secret-change-me-32-characters-min";
 }
 
+/** Sites allowed to call the auth API: the app address plus questaddis.com with and without www and the Railway address. */
+function trustedOrigins(): string[] {
+  const list = [process.env.APP_URL, process.env.BETTER_AUTH_URL, "https://questaddis.com", "https://www.questaddis.com"];
+  if (process.env.RAILWAY_PUBLIC_DOMAIN) list.push(`https://${process.env.RAILWAY_PUBLIC_DOMAIN}`);
+  return [...new Set(list.filter((o): o is string => !!o).map((o) => o.replace(/\/+$/, "")))];
+}
+
 export function createAuth(db: Db) {
   return betterAuth({
     appName: "Quest Meals",
@@ -32,7 +40,16 @@ export function createAuth(db: Db) {
     database: drizzleAdapter(db, { provider: "pg", schema }),
     // Public sign-up through Better Auth is off: accounts are created only by our own services
     // (staff by an owner/seed, clients by the sign-up flow or operations), which set roles and link the client record.
-    emailAndPassword: { enabled: true, minPasswordLength: 8, autoSignIn: false, disableSignUp: true },
+    trustedOrigins: trustedOrigins(),
+    emailAndPassword: {
+      enabled: true, minPasswordLength: 8, autoSignIn: false, disableSignUp: true,
+      // Password reset by email (D702): only staff with a real email get here (see requestStaffPasswordReset).
+      resetPasswordTokenExpiresIn: 60 * 60,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, url }) => {
+        await sendEmail(resetPasswordEmail(user.email, user.name, url));
+      },
+    },
     user: {
       additionalFields: {
         roles: { type: "string[]", required: false, input: false, defaultValue: [] },

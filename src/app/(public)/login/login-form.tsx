@@ -75,6 +75,7 @@ export function LoginForm({ next }: { next?: string }) {
           </div>
           {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
           <Button type="submit" className="h-12 w-full text-base" disabled={staffForm.formState.isSubmitting}>{S.submit}</Button>
+          <p className="text-center text-sm"><a className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4" href="/forgot-password">Forgot password?</a></p>
         </form>
       </TabsContent>
     </Tabs>

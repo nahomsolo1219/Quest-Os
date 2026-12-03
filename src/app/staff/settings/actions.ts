@@ -124,7 +124,8 @@ export async function createStaffAction(input: unknown) {
 }
 
 export async function updateStaffAction(input: unknown) {
-  const r = await runAction(z.object({ userId: z.uuid(), ...staffFields }), input, (ctx, d) => updateStaff(ctx, d.userId, d), "Saved.");
+  const schema = z.object({ userId: z.uuid(), ...staffFields, email: z.union([z.email("Enter a valid email or leave it empty."), z.literal("")]).optional() });
+  const r = await runAction(schema, input, (ctx, d) => updateStaff(ctx, d.userId, { ...d, email: d.email === undefined ? undefined : d.email || null }), "Saved.");
   teamDone();
   return r;
 }

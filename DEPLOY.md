@@ -49,6 +49,9 @@ Do these steps in order. Steps marked **(costs money / needs credentials)** are 
 | `S3_FORCE_PATH_STYLE` | `true` only if the bucket's Credentials tab says path-style; otherwise leave unset |
 | `FILE_URL_SECRET` | another random string (only used by the local file driver; set it anyway) |
 | `CRON_SECRET` | a random string; the cron services send it in `x-cron-secret` |
+| `RESEND_API_KEY` | optional: sends "Forgot password" emails to staff who have a real email (D702). Verify questaddis.com in Resend first |
+| `EMAIL_FROM` | optional, default `Quest Meals <no-reply@questaddis.com>`; must be on the domain verified in Resend |
+| `BOOTSTRAP_OWNER_USERNAME`, `BOOTSTRAP_OWNER_PASSWORD` (+ optional `BOOTSTRAP_OWNER_NAME`, `BOOTSTRAP_OWNER_EMAIL`) | optional, first owner: the pre-deploy `npm run db:migrate` creates (or re-activates and sets the password of) this owner. Remove the password variable after signing in |
 | `TELEGRAM_BOT_TOKEN` | optional, see step 6 |
 | `TELEGRAM_BOT_USERNAME` | optional, the bot's username without `@` |
 | `TELEGRAM_WEBHOOK_SECRET` | optional, a random string (letters, digits, `_` and `-` only) |

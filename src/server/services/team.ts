@@ -39,6 +39,17 @@ export async function resolveStaffLoginEmail(ctx: Ctx, login: string): Promise<s
   return u.email;
 }
 
+/**
+ * Email to send a reset link to for a username or email typed on "Forgot password": active staff with a real
+ * email only (not the placeholder given to username-only accounts). Null otherwise; the caller shows the same
+ * message either way so nobody can probe which accounts exist.
+ */
+export async function resetEmailFor(ctx: Ctx, login: string): Promise<string | null> {
+  const email = await resolveStaffLoginEmail(ctx, login);
+  if (!email || email.endsWith(`@${STAFF_EMAIL_DOMAIN}`)) return null;
+  return email;
+}
+
 export async function listStaff(ctx: Ctx) {
   assertCan(ctx.actor, "staff.manage");
   const rows = await ctx.db
@@ -96,7 +107,7 @@ export async function createStaff(ctx: Ctx, input: { name: string; username: str
   return { userId: u.id };
 }
 
-export async function updateStaff(ctx: Ctx, userId: string, input: { name: string; username: string; roles: string[] }) {
+export async function updateStaff(ctx: Ctx, userId: string, input: { name: string; username: string; roles: string[]; email?: string | null }) {
   assertCan(ctx.actor, "staff.manage");
   const before = await loadStaff(ctx, userId);
   const name = input.name.trim();
@@ -106,10 +117,13 @@ export async function updateStaff(ctx: Ctx, userId: string, input: { name: strin
   if (userId === actorUserId(ctx.actor) && !roles.includes("owner")) throw new ServiceError("You can't remove your own owner role.");
   // keep any non-staff role (e.g. a coach who is also a client) untouched
   const kept = before.roles.filter((r) => !(STAFF_ROLES as readonly string[]).includes(r));
-  await ctx.db.update(user).set({ name, username, roles: [...roles, ...kept], updatedAt: ctx.now }).where(eq(user.id, userId));
+  // email: a real address (used for password-reset emails) or empty for a username-only account
+  const email = input.email === undefined ? before.email
+    : input.email?.trim() ? await checkEmail(ctx, input.email, userId) : await checkEmail(ctx, placeholderStaffEmail(username), userId);
+  await ctx.db.update(user).set({ name, username, email, roles: [...roles, ...kept], updatedAt: ctx.now }).where(eq(user.id, userId));
   await writeAudit(ctx.db, ctx.actor, {
     action: "staff.update", entity: "user", entityId: userId,
-    before: { name: before.name, username: before.username, roles: before.roles }, after: { name, username, roles: [...roles, ...kept] },
+    before: { name: before.name, username: before.username, email: before.email, roles: before.roles }, after: { name, username, email, roles: [...roles, ...kept] },
   });
 }
 
@@ -138,3 +152,27 @@ export async function setStaffActive(ctx: Ctx, userId: string, active: boolean) 
   await writeAudit(ctx.db, ctx.actor, { action: active ? "staff.switch_on" : "staff.switch_off", entity: "user", entityId: userId, before: { banned: u.banned }, after: { banned: !active } });
 }
 
+
+/**
+ * First owner (D702): run by `npm run db:migrate` on every deploy when BOOTSTRAP_OWNER_USERNAME and
+ * BOOTSTRAP_OWNER_PASSWORD are set on Railway. Creates that owner, or if the username exists, makes sure it is an
+ * active owner and sets the password. Remove the two variables once you can sign in.
+ */
+export async function bootstrapOwner(db: Ctx["db"], input: { username: string; password: string; name?: string; email?: string }) {
+  const username = normalizeUsername(input.username);
+  if (!USERNAME_RE.test(username)) throw new Error("BOOTSTRAP_OWNER_USERNAME: 3 to 30 lowercase letters or numbers");
+  if (input.password.length < 10) throw new Error("BOOTSTRAP_OWNER_PASSWORD: at least 10 characters");
+  const [u] = await db.select().from(user).where(eq(user.username, username));
+  if (u) {
+    const roles = u.roles.includes("owner") ? u.roles : [...u.roles, "owner" as const];
+    await db.update(user).set({ roles, banned: false, ...(input.email ? { email: input.email.trim().toLowerCase() } : {}) }).where(eq(user.id, u.id));
+    await setUserPassword(db, u.id, input.password);
+    await writeAudit(db, null, { action: "staff.bootstrap_owner", entity: "user", entityId: u.id, after: { username, existing: true } });
+    return { username, created: false };
+  }
+  const email = (input.email?.trim() || placeholderStaffEmail(username)).toLowerCase();
+  const created = await createStaffUser(db, { name: input.name?.trim() || username, email, password: input.password, roles: ["owner"] });
+  await db.update(user).set({ username }).where(eq(user.id, created.id));
+  await writeAudit(db, null, { action: "staff.bootstrap_owner", entity: "user", entityId: created.id, after: { username, existing: false } });
+  return { username, created: true };
+}

@@ -1,12 +1,12 @@
 // Team (D701): owners add staff with a username, staff sign in with username or email, owners reset passwords
 // and switch accounts off; only owners can do any of it.
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import * as s from "../schema";
 import { createAuth } from "../../src/server/auth";
 import { ForbiddenError, type Actor } from "../../src/server/authz";
 import type { Ctx } from "../../src/server/services/context";
-import { createStaff, listStaff, resetStaffPassword, resolveStaffLoginEmail, setStaffActive, updateStaff } from "../../src/server/services/team";
+import { bootstrapOwner, createStaff, listStaff, resetEmailFor, resetStaffPassword, resolveStaffLoginEmail, setStaffActive, updateStaff } from "../../src/server/services/team";
 import { inRollback, testDb } from "./helpers";
 
 const { db, sql: conn } = testDb();
@@ -95,6 +95,70 @@ describe("team", () => {
       await expect(listStaff(ctxOf(tx, actor))).rejects.toBeInstanceOf(ForbiddenError);
       await expect(createStaff(ctxOf(tx, actor), { name: "X Y", username: "xy1", roles: ["owner"], password: "password-1" })).rejects.toBeInstanceOf(ForbiddenError);
       await expect(resetStaffPassword(ctxOf(tx, actor), anyOps.id, "password-1")).rejects.toBeInstanceOf(ForbiddenError);
+    });
+  });
+});
+
+describe("password reset by email (D702)", () => {
+  it("only staff with a real email get a reset link", async () => {
+    await inRollback(db, async (tx) => {
+      const ctx = ctxOf(tx, await staff(tx, OWNER));
+      const { userId } = await createStaff(ctx, { name: "No Mail", username: "nomail", roles: ["kitchen"], password: "password-1" });
+      expect(await resetEmailFor(ctxOf(tx, null), "nomail")).toBeNull();
+      await updateStaff(ctx, userId, { name: "No Mail", username: "nomail", roles: ["kitchen"], email: "Cook@Example.com" });
+      expect(await resetEmailFor(ctxOf(tx, null), "nomail")).toBe("cook@example.com");
+      expect(await resetEmailFor(ctxOf(tx, null), "cook@example.com")).toBe("cook@example.com");
+      await updateStaff(ctx, userId, { name: "No Mail", username: "nomail", roles: ["kitchen"], email: null });
+      expect(await resetEmailFor(ctxOf(tx, null), "nomail")).toBeNull();
+    });
+  });
+
+  it("emails a link through Resend and the token sets a new password", async () => {
+    await inRollback(db, async (tx) => {
+      const ctx = ctxOf(tx, await staff(tx, OWNER));
+      await createStaff(ctx, { name: "Mail Cook", username: "mailcook", email: "mailcook@example.com", roles: ["kitchen"], password: "old-password-1" });
+      const sent: { to: string[]; text: string }[] = [];
+      const realFetch = globalThis.fetch;
+      process.env.RESEND_API_KEY = "re_test";
+      globalThis.fetch = vi.fn(async (_u: unknown, init?: RequestInit) => {
+        sent.push(JSON.parse(String(init?.body)));
+        return new Response("{}", { status: 200 });
+      }) as typeof fetch;
+      try {
+        const a = createAuth(tx as never);
+        await a.api.requestPasswordReset({ body: { email: "mailcook@example.com", redirectTo: "/reset-password" } });
+        expect(sent).toHaveLength(1);
+        expect(sent[0].to).toEqual(["mailcook@example.com"]);
+        const token = /reset-password\/([^?\s]+)/.exec(sent[0].text)?.[1];
+        expect(token).toBeTruthy();
+        await a.api.resetPassword({ body: { newPassword: "new-password-1", token: token! } });
+        const ok = await a.api.signInEmail({ body: { email: "mailcook@example.com", password: "new-password-1" } });
+        expect(ok.user.email).toBe("mailcook@example.com");
+      } finally {
+        globalThis.fetch = realFetch;
+        delete process.env.RESEND_API_KEY;
+      }
+    });
+  });
+});
+
+describe("first owner from Railway variables (D702)", () => {
+  it("creates the owner, then on a second deploy re-activates it and sets the password", async () => {
+    await inRollback(db, async (tx) => {
+      const r1 = await bootstrapOwner(tx, { username: "Nahom", password: "first-password-1", name: "Nahom", email: "nahom@example.com" });
+      expect(r1).toEqual({ username: "nahom", created: true });
+      const [u] = await tx.select().from(s.user).where(eq(s.user.username, "nahom"));
+      expect(u.roles).toEqual(["owner"]);
+      await tx.update(s.user).set({ banned: true, roles: ["kitchen"] }).where(eq(s.user.id, u.id));
+      const r2 = await bootstrapOwner(tx, { username: "nahom", password: "second-password-1" });
+      expect(r2.created).toBe(false);
+      const [u2] = await tx.select().from(s.user).where(eq(s.user.id, u.id));
+      expect(u2.banned).toBe(false);
+      expect(u2.roles).toContain("owner");
+      expect(await resolveStaffLoginEmail(ctxOf(tx, null), "nahom")).toBe("nahom@example.com");
+      const ok = await createAuth(tx as never).api.signInEmail({ body: { email: "nahom@example.com", password: "second-password-1" } });
+      expect(ok.user.id).toBe(u.id);
+      await expect(bootstrapOwner(tx, { username: "nahom", password: "short" })).rejects.toThrow(/10 characters/);
     });
   });
 });
