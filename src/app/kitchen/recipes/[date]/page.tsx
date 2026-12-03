@@ -4,6 +4,7 @@ import { PrintButton } from "@/components/kitchen/print-button";
 import { SheetNav } from "@/components/kitchen/sheet-nav";
 import { KitchenSheet, More, PhoneCards, WideTable } from "@/components/kitchen/sheet";
 import { TickBox } from "@/components/kitchen/tick-box";
+import { DivideCooked } from "@/components/kitchen/divide-cooked";
 import { qty } from "@/components/kitchen/format";
 import { profileLabel } from "@/domain/format";
 import { kDate } from "@/lib/kitchen-i18n";
@@ -98,6 +99,9 @@ export default async function RecipesPage({ params }: { params: Promise<{ date: 
                     </tbody>
                   </table>
                 </WideTable>
+
+                <DivideCooked lang={lang} counts={c.countByProfile}
+                  parts={c.parts.map((p) => ({ partId: p.partId, name: p.name, unit: p.unit, perProfile: p.perProfile }))} />
 
                 <dl className="mt-4 grid gap-3 text-lg sm:grid-cols-2 print:mt-3 print:gap-2 print:text-sm">
                   <div><dt className="font-semibold">{S.seasonings}</dt><dd>{c.seasonings.length ? c.seasonings.join(", ") : S.none}</dd></div>
