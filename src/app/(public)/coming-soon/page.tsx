@@ -7,7 +7,7 @@ import { Experience } from "./experience";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: { absolute: "Quest Meals: opening 30 November in Addis Ababa" },
-  description: "Fresh, weighed meals portioned to your calories and protein, planned by coaches Dagi and Kidus. Fasting menu included. Save your spot.",
+  description: "Fresh, weighed meals portioned to your calories and protein, set by our nutritionist. Fasting menu included. Save your spot.",
 };
 
 const hand = Caveat({ subsets: ["latin"], weight: ["600"], display: "swap", variable: "--font-hand" });
