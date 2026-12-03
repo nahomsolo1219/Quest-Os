@@ -6,15 +6,15 @@ import { Experience } from "./experience";
 // Served at "/" on questaddis.com before launch (see src/middleware.ts).
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: { absolute: "Quest Meals: opening 30 November in Addis Ababa" },
-  description: "Fresh, weighed meals portioned to your calories and protein, planned by coaches Dagi and Kidus. Fasting menu included. Save your spot.",
+  title: { absolute: "Quest Meals: opening 7 December in Addis Ababa" },
+  description: "Fresh, weighed meals portioned to your calories and protein, planned by Dagi and Kidus. Fasting menu included. Save your spot.",
 };
 
 const hand = Caveat({ subsets: ["latin"], weight: ["600"], display: "swap", variable: "--font-hand" });
 const ethiopic = Noto_Sans_Ethiopic({ subsets: ["ethiopic"], weight: ["600"], display: "swap", variable: "--font-ethiopic", preload: false });
 
-/** Monday 30 November 2026, 00:00 Addis Ababa. */
-const LAUNCH = Date.UTC(2026, 10, 29, 21, 0, 0);
+/** Monday 7 December 2026, 00:00 Addis Ababa. */
+const LAUNCH = Date.UTC(2026, 11, 6, 21, 0, 0);
 
 export default async function ComingSoon({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const q = await searchParams;
@@ -24,7 +24,7 @@ export default async function ComingSoon({ searchParams }: { searchParams: Promi
       <div className="mx-auto w-full max-w-6xl px-4 sm:px-8">
         <header className="flex h-16 items-center justify-between gap-4">
           <Logo variant="horizontal" height={28} priority />
-          <p className="text-sm font-semibold text-[#11301A]">Opens Monday 30 November</p>
+          <p className="text-sm font-semibold text-[#11301A]">Opens Monday 7 December</p>
         </header>
         <div className="pb-16 pt-2 lg:pb-20 lg:pt-4">
           <Experience source={q.src ?? q.utm_source ?? null} daysLeft={daysLeft} />
