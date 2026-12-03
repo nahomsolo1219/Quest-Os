@@ -67,7 +67,7 @@ function MealLabel({ meal, name, joined, position }: { meal: Meal; name: string;
           </span>
           <span className={styles.line}><span className={styles.small}>Client name</span><Hand text={typed || sample} className={typed ? undefined : styles.sample} /></span>
           <span className={styles.line}><span className={styles.small}>Size</span><Hand text={meal.size} /></span>
-          <span className={styles.line}><span className={styles.small}>Made</span><span className={styles.hand}>30 Nov</span></span>
+          <span className={styles.line}><span className={styles.small}>Made</span><span className={styles.hand}>7 Dec</span></span>
           <span className={styles.line}><span className={styles.small}>Eat by</span><span className={styles.hand}>2 Dec</span></span>
         </div>
         <p className={styles.keep}>Keep 0–5°C | Reheat hot</p>
@@ -131,7 +131,7 @@ export function Experience({ source, daysLeft }: { source: string | null; daysLe
         <h1 className={styles.headline}>Healthy meals made for your&nbsp;goal.</h1>
         <p className={styles.amharic} lang="am">ምግብዎ፣ በግብዎ ልክ።</p>
         <p className={styles.lede}>
-          Fresh, ready-to-eat meals delivered in Addis Ababa. Weighed to your calories and protein, planned by coaches Dagi and Kidus. Fasting menu included.
+          Fresh, ready-to-eat meals delivered in Addis Ababa. Weighed to your calories and protein, planned by Dagi and Kidus. Fasting menu included.
         </p>
       </div>
 
@@ -139,7 +139,7 @@ export function Experience({ source, daysLeft }: { source: string | null; daysLe
         {joined ? (
           <div className={styles.done} role="status">
             <h2 className={styles.formTitle}>{joined.position ? `You’re number ${joined.position} on the waitlist.` : "You’re on the waitlist."}</h2>
-            <p>We’ll message you on WhatsApp before we open on Monday 30 November.</p>
+            <p>We’ll message you on WhatsApp before we open on Monday 7 December.</p>
             <p className={styles.doneLinks}>
               <Link href="/calculator">Find my exact calories</Link>
             </p>
@@ -147,7 +147,7 @@ export function Experience({ source, daysLeft }: { source: string | null; daysLe
         ) : (
           <form onSubmit={submit} noValidate className={styles.form}>
             <p className={styles.opens}>
-              We open Monday 30 November{daysLeft > 0 ? `, in ${daysLeft} ${daysLeft === 1 ? "day" : "days"}` : ""}. Waitlist members get first access.
+              We open Monday 7 December{daysLeft > 0 ? `, in ${daysLeft} ${daysLeft === 1 ? "day" : "days"}` : ""}. Waitlist members get first access.
             </p>
             <div className={styles.fields}>
               <label className={styles.field}>
