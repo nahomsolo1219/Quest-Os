@@ -133,3 +133,15 @@ describe("VAT", () => {
     expect(vatIncluded(15500, 0)).toBe(0);
   });
 });
+
+describe("packaging per box (D708)", () => {
+  it("adds boxes per day × packaging per box before margin and VAT", () => {
+    const base = priceFromFoodDay(1665, "daily", 0, P);
+    const withPack = priceFromFoodDay(1665, "daily", 0, { ...P, packagingPerBoxBirr: 67 }, 4);
+    expect(withPack.packagingDay).toBe(268);
+    expect(withPack.priceDayExVat - base.priceDayExVat).toBeCloseTo(268 / (1 - P.marginFloor), 6);
+  });
+  it("is zero by default", () => {
+    expect(priceFromFoodDay(1665, "daily", 0, P).packagingDay).toBe(0);
+  });
+});

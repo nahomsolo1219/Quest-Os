@@ -11,6 +11,8 @@ export const pricingSettingsSchema = z.object({
   /** buffer by food group, as a fraction (0.15 = 15%) */
   buffers: z.record(z.enum(FOOD_GROUPS), pct),
   dropCostBirr: birr,
+  /** packaging per meal box (box, lid, label, incl. shipping), whole birr; every box in the plan adds it (D708) */
+  packagingPerBoxBirr: birr,
   consultPerMonthBirr: birr,
   fixedCostsPerMonthBirr: birr,
   capacityClients: z.number().int().positive(),
@@ -37,6 +39,7 @@ export const DEFAULT_PRICING: PricingSettings = {
     fruit: 0.1, grains: 0.05, legumes: 0.05, oil: 0.1, other: 0.11,
   },
   dropCostBirr: 150,
+  packagingPerBoxBirr: 0,
   consultPerMonthBirr: 2200,
   fixedCostsPerMonthBirr: 38000,
   capacityClients: 12,

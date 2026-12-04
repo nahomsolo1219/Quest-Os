@@ -42,6 +42,7 @@ export const PERMISSIONS = {
   // clients
   "clients.read": [O, OP, N],
   "clients.write": [O, OP],
+  "clients.removeLead": [O], // owner removes a lead that never got a plan (D707)
   "clients.writeBodyStats": [O, OP, N], // body stats and notes
   "clients.readKitchen": [O, OP, N, K], // name, allergies, dislikes
   "clients.readDeliveryContact": [O, OP, D], // name, phone, address of today's drops

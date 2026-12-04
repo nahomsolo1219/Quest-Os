@@ -22,6 +22,8 @@ export type PriceBreakdown = {
   foodDay: number;
   bufferedFoodDay: number;
   deliveryDay: number;
+  /** boxes per day × packaging per box (D708) */
+  packagingDay: number;
   consultDay: number;
   fixedDay: number;
   /** unrounded price per service day before VAT */
@@ -43,9 +45,10 @@ export type PriceResult = PriceBreakdown | { ok: false; missing: string[] };
  * food_day        = Σ over the week's menu days of ingredient cost ÷ menu days per week (7)
  * buffered_food   = Σ over ingredients of cost × (1 + buffer[food_group])
  * delivery_day    = drops_per_month × drop_cost ÷ service_days_per_month
+ * packaging_day   = boxes per day (meals in the rotation week ÷ menu days) × packaging_per_box     (D708)
  * consult_day     = consult_per_month ÷ service_days_per_month
  * fixed_day       = fixed_costs_per_month ÷ (capacity_clients × service_days_per_month)
- * price_day_ex    = (buffered_food_day + delivery_day + consult_day + fixed_day) ÷ (1 − margin_floor)
+ * price_day_ex    = (buffered_food_day + delivery_day + packaging_day + consult_day + fixed_day) ÷ (1 − margin_floor)
  * price_day       = price_day_ex × (1 + vat_rate)                     (VAT, 15% by default; every client price includes it)
  * price_month     = round_to_nearest(price_day × service_days_per_month, 100)
  * plan_price      = price_month + round(plan_service_fee[package] × (1 + vat_rate))
@@ -59,10 +62,11 @@ export function priceClient(i: PriceInput): PriceResult {
   if (cost.missing.length) return { ok: false, missing: cost.missing };
 
   const days = s.menuDaysPerWeek;
+  const boxesPerDay = i.weekMenu.reduce((n, day) => n + day.length, 0) / days;
   return {
     ok: true,
     foodDay: cost.costBirr! / days,
-    ...priceFromFoodDay(cost.bufferedBirr! / days, i.deliveryOption, i.serviceFeeMonthBirr, s),
+    ...priceFromFoodDay(cost.bufferedBirr! / days, i.deliveryOption, i.serviceFeeMonthBirr, s, boxesPerDay),
     lines: cost.lines.map((l) => ({
       ingredientId: l.ingredientId,
       name: l.name,
@@ -80,15 +84,18 @@ export function priceFromFoodDay(
   deliveryOption: DeliveryOption,
   serviceFeeMonthBirr: number,
   s: PricingSettings,
+  /** meal boxes per day (3 meals + a snack = 4) */
+  boxesPerDay = 4,
 ): Omit<PriceBreakdown, "ok" | "foodDay" | "lines"> {
   const deliveryDay = (s.dropsPerMonth[deliveryOption] * s.dropCostBirr) / s.serviceDaysPerMonth;
+  const packagingDay = boxesPerDay * (s.packagingPerBoxBirr ?? 0);
   const consultDay = s.consultPerMonthBirr / s.serviceDaysPerMonth;
   const fixedDay = s.fixedCostsPerMonthBirr / (s.capacityClients * s.serviceDaysPerMonth);
-  const priceDayExVat = (bufferedFoodDay + deliveryDay + consultDay + fixedDay) / (1 - s.marginFloor);
+  const priceDayExVat = (bufferedFoodDay + deliveryDay + packagingDay + consultDay + fixedDay) / (1 - s.marginFloor);
   const priceDay = withVat(priceDayExVat, s.vatRate);
   const priceMonth = roundToNearest(priceDay * s.serviceDaysPerMonth, s.roundMonthTo);
   return {
-    bufferedFoodDay, deliveryDay, consultDay, fixedDay, priceDayExVat, vatRate: s.vatRate, priceDay,
+    bufferedFoodDay, deliveryDay, packagingDay, consultDay, fixedDay, priceDayExVat, vatRate: s.vatRate, priceDay,
     priceDayBirr: Math.round(priceDay), priceMonth, planPrice: priceMonth + Math.round(withVat(serviceFeeMonthBirr, s.vatRate)),
   };
 }

@@ -7,7 +7,7 @@ import { formatDate } from "@/domain/time";
 import { normalizeEthiopianPhone } from "@/domain/phone";
 import { ACTIVITIES, BILLING_PERIODS, DELIVERY_OPTIONS, GOALS, LEAD_SOURCES, SEXES } from "@/domain/types";
 import {
-  createClientAccount, createLead, ensureProvisionalProfile, resetClientPassword, updateClient,
+  createClientAccount, createLead, ensureProvisionalProfile, removeLead, resetClientPassword, updateClient,
 } from "@/server/services/clients";
 import { onboardingQuote, recordCashPayment } from "@/server/services/ops";
 import { applyDiscount, createSubscription, pausePlan, renewPlan, repricePlan } from "@/server/services/subscriptions";
@@ -117,4 +117,9 @@ const planSchema = z.object({
 });
 export async function createPlanAction(input: z.input<typeof planSchema>) {
   return runAction(planSchema, input, (ctx, d) => createSubscription(ctx, d).then((r) => ({ subscriptionId: r.subscription.id, invoiceId: r.invoice.id })), W.planCreated);
+}
+
+const removeLeadSchema = z.object({ clientId: uuid });
+export async function removeLeadAction(input: z.input<typeof removeLeadSchema>) {
+  return runAction(removeLeadSchema, input, (ctx, d) => removeLead(ctx, d.clientId), "Lead removed.");
 }
