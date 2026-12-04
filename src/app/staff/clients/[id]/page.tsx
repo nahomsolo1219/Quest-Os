@@ -12,6 +12,7 @@ import { AccountBox } from "@/components/ops/account-box";
 import { ClientStatusBadge, ConflictList, InvoiceBadge, OrderStatusBadge, PaymentBadge, PaymentRowBadge, ToneBadge } from "@/components/ops/badges";
 import { ClientProfileForm } from "@/components/ops/client-profile-form";
 import { NotesForm } from "@/components/ops/notes-form";
+import { RemoveLeadButton } from "@/components/ops/remove-lead";
 import { CashPaymentForm, DiscountForm, PauseForm, RenewButton, RepriceForm } from "@/components/ops/plan-actions";
 import { DELIVERY_LABEL, INVOICE_KIND_LABEL, METHOD_LABEL, SLOT_LABEL, SOURCE_LABEL, SUB_STATUS_LABEL, WEEKDAY_LABEL } from "@/components/ops/labels";
 import { can } from "@/server/authz";
@@ -321,6 +322,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
 
         <TabsContent value="notes" className="mt-2 space-y-4">
           {c.leadNotes ? <Card><CardHeader><CardTitle>Lead notes</CardTitle></CardHeader><CardContent className="whitespace-pre-wrap text-sm">{c.leadNotes}</CardContent></Card> : null}
+          {c.status === "lead" && !sub && can(actor, "clients.removeLead") ? <RemoveLeadButton clientId={c.id} name={`${c.firstName} ${c.lastName}`.trim()} /> : null}
           <Card><CardContent className="pt-6"><NotesForm clientId={c.id} notes={c.notes} /></CardContent></Card>
         </TabsContent>
 

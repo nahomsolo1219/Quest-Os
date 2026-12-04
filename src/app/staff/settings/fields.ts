@@ -13,6 +13,7 @@ export const PRICING_FIELDS: FieldGroup[] = [
     fields: FOOD_GROUPS.map((g) => ({ path: `buffers.${g}`, label: cap(g), kind: "pct", unit: "%" })) },
   { title: "Costs per month", fields: [
     { path: "dropCostBirr", label: "Cost per drop", kind: "int", unit: "ETB" },
+    { path: "packagingPerBoxBirr", label: "Packaging per meal box (box, lid, label and shipping)", kind: "int", unit: "ETB" },
     { path: "consultPerMonthBirr", label: "Consult per client", kind: "int", unit: "ETB" },
     { path: "fixedCostsPerMonthBirr", label: "Fixed costs", kind: "int", unit: "ETB" },
     { path: "capacityClients", label: "Clients to spread fixed costs over", kind: "int" },

@@ -366,6 +366,29 @@ export async function resetClientPassword(ctx: Ctx, clientId: string, newPasswor
   await writeAudit(ctx.db, ctx.actor, { action: "client.reset_password", entity: "clients", entityId: clientId, after: { by: actorUserId(ctx.actor) } });
 }
 
+/**
+ * Owner removes a lead that never got a plan (D707): only status "lead" with no subscription and no invoice.
+ * Deletes the client (its profile, notes and check-ins go with it) and, when the login was a client-only account,
+ * that login too. The audit row keeps who was removed.
+ */
+export async function removeLead(ctx: Ctx, clientId: string) {
+  assertCan(ctx.actor, "clients.removeLead");
+  const [c] = await ctx.db.select().from(clients).where(eq(clients.id, clientId));
+  if (!c) throw new ServiceError("Client not found.", "not_found");
+  if (c.status !== "lead") throw new ServiceError("Only leads can be removed. End the plan instead.");
+  const [sub] = await ctx.db.select({ id: subscriptions.id }).from(subscriptions).where(eq(subscriptions.clientId, clientId)).limit(1);
+  const [inv] = await ctx.db.select({ id: invoices.id }).from(invoices).where(eq(invoices.clientId, clientId)).limit(1);
+  if (sub || inv) throw new ServiceError("This lead already has a plan or an invoice, so it can't be removed.");
+  await ctx.db.transaction(async (tx) => {
+    await tx.delete(clients).where(eq(clients.id, clientId));
+    if (c.userId) {
+      const [u] = await tx.select({ roles: user.roles }).from(user).where(eq(user.id, c.userId));
+      if (u && u.roles.every((r) => r === "client")) await tx.delete(user).where(eq(user.id, c.userId));
+    }
+    await writeAudit(tx, ctx.actor, { action: "client.remove_lead", entity: "clients", entityId: clientId, before: { name: `${c.firstName} ${c.lastName}`, phone: c.phone, leadSource: c.leadSource } });
+  });
+}
+
 /** Areas for forms. */
 export async function listAreas(ctx: Ctx) {
   assertCan(ctx.actor, "areas.read");
