@@ -20,25 +20,41 @@ describe("fasting menu", () => {
       expect(await ensureFastingMenu(tx)).toEqual([]);
       const f = await tx.select().from(s.meals).where(eq(s.meals.menu, "F"));
       expect(f.map((m) => m.slot).sort()).toEqual(["breakfast", "dinner", "lunch", "snack"]);
+      const g = await tx.select().from(s.meals).where(eq(s.meals.menu, "G"));
+      expect(g.map((m) => m.slot).sort()).toEqual(["dinner", "lunch"]);
       const [rule] = await tx.select().from(s.swapRules).where(eq(s.swapRules.code, FASTING_FISH_RULE));
-      expect(rule.fromMealCodes).toEqual(["F-lunch"]);
+      expect(rule).toBeUndefined();
     });
   });
 
-  it("fasting clients eat menu F on Wed and Fri; with fish swaps lentils for tilapia", async () => {
+  it("fish eaters get menu F, others menu G with F's breakfast and snack; Thursday is normal", async () => {
     await inRollback(db, async (tx) => {
       await ensureFastingMenu(tx);
-      const [c] = await tx.select().from(s.clients).limit(1);
-      await tx.update(s.clients).set({ fasting: "with_fish" }).where(eq(s.clients.id, c.id));
-      const plan = (await loadClientPlanInputs(tx, [c.id], "2026-12-07")).get(c.id)!;
-      expect(plan.fasting).toBe("with_fish");
       const [data, settings] = await Promise.all([loadMenuData(tx), loadSettings(tx)]);
-      const week = rotationWeek(data, settings, { profile: plan.profile, swapRuleIds: plan.swapRuleIds, fasting: plan.fasting }, "2026-12-07");
-      const wed = week[2]!; // Monday + 2
-      expect(wed.map((m) => m.mealCode).sort()).toEqual(["F-breakfast", "F-dinner", "F-lunch", "F-snack"]);
-      const tilapia = data.ingredientList.find((i) => i.name === "Tilapia fillet")!;
-      expect(wed.find((m) => m.mealCode === "F-lunch")!.items.some((it) => it.ingredients.some((x) => x.ingredientId === tilapia.id))).toBe(true);
-      expect(week[3]!.some((m) => m.mealCode.startsWith("F-"))).toBe(false); // Thursday is normal
+      const [c] = await tx.select().from(s.clients).limit(1);
+      const weekFor = async (fasting: "with_fish" | "no_fish") => {
+        await tx.update(s.clients).set({ fasting }).where(eq(s.clients.id, c.id));
+        const plan = (await loadClientPlanInputs(tx, [c.id], "2026-12-07")).get(c.id)!;
+        return rotationWeek(data, settings, { profile: plan.profile, swapRuleIds: plan.swapRuleIds, fasting: plan.fasting }, "2026-12-07");
+      };
+      const fish = await weekFor("with_fish");
+      expect(fish[2]!.map((m) => m.mealCode).sort()).toEqual(["FF-breakfast", "FF-dinner", "FF-lunch", "FF-snack"]);
+      expect(fish[3]!.some((m) => m.mealCode.startsWith("F"))).toBe(false);
+      const tofu = await weekFor("no_fish");
+      expect(tofu[4]!.map((m) => m.mealCode).sort()).toEqual(["FF-breakfast", "FF-snack", "FG-dinner", "FG-lunch"]); // Friday
+    });
+  });
+
+  it("retires the untouched first draft and switches off its fish swap", async () => {
+    await inRollback(db, async (tx) => {
+      const [i] = await tx.select().from(s.ingredients).limit(1);
+      const [m] = await tx.insert(s.meals).values({ code: "F-lunch", menu: "F", slot: "lunch", name: "Misir wot with rice and gomen", keepsDays: 3 }).returning();
+      await tx.insert(s.swapRules).values({ code: FASTING_FISH_RULE, label: "x", fromKind: "ingredient", fromIngredientIds: [i.id], toIngredientId: i.id, qtyMode: "same", costMode: "zero" });
+      const added = await ensureFastingMenu(tx);
+      expect(added).toContain("retired F-lunch");
+      expect(await tx.select().from(s.meals).where(eq(s.meals.id, m.id))).toHaveLength(0);
+      const [rule] = await tx.select().from(s.swapRules).where(eq(s.swapRules.code, FASTING_FISH_RULE));
+      expect(rule.active).toBe(false);
     });
   });
 });

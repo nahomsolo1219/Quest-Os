@@ -1,7 +1,7 @@
 // Weekly lock and order building (business rules 1, 2, 6; PLAN section 7; DECISIONS D020).
 import { eatBy } from "./production";
 import { isShortShelfLife, mealMacros, mealsForMenu, resolveMeal, roundMacros, sortBySlot, type IngredientIndex, type QtyByPartId } from "./recipes";
-import { alignToDrops, mealDatesForWeek, menuForClient, type MealDate } from "./schedule";
+import { alignToDrops, mealDatesForWeek, menuFallbacks, menuForClient, type MealDate } from "./schedule";
 import type { PricingSettings, ScheduleSettings } from "./settings";
 import { coveredDates, isPausedWeek, type InvoiceRange, type Pause } from "./subscriptions";
 import { applySwaps, conflictText, findConflicts, type Addon, type Conflict, type SwapRule } from "./swaps";
@@ -113,7 +113,7 @@ export function buildOrderDays(client: OrderClient, mealDates: MealDate[], data:
       cookDate: md.cookDate,
       dropDate: md.dropDate,
       menu,
-      meals: sortBySlot(mealsForMenu(data.meals, menu, md.menu)).map((m) => buildClientMeal(m, client, day, data, s)),
+      meals: sortBySlot(mealsForMenu(data.meals, menu, menuFallbacks(menu, md.menu))).map((m) => buildClientMeal(m, client, day, data, s)),
     };
   });
 }

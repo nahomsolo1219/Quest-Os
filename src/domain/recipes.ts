@@ -170,14 +170,18 @@ export function mealCost(
 }
 
 /**
- * The meals served for a menu, one per slot. A slot the menu has no meal for (e.g. a fasting menu still being built)
- * falls back to the rotation menu's meal, so nobody gets an empty slot (D710).
+ * The meals served for a menu, one per slot. A slot the menu has no meal for borrows from the fallback menus in order
+ * (the no-fish fasting menu shares the fish menu's breakfast and snack; an unfinished menu uses the day's normal meal),
+ * so nobody gets an empty slot (D710, D711).
  */
-export function mealsForMenu<M extends Pick<Meal, "menu" | "slot">>(meals: M[], menu: MenuCode, fallback?: MenuCode): M[] {
+export function mealsForMenu<M extends Pick<Meal, "menu" | "slot">>(meals: M[], menu: MenuCode, fallback?: MenuCode | MenuCode[]): M[] {
+  const order = [menu, ...(Array.isArray(fallback) ? fallback : fallback ? [fallback] : [])];
   const out: M[] = [];
   for (const slot of SLOT_ORDER) {
-    const m = meals.find((x) => x.menu === menu && x.slot === slot) ?? (fallback && fallback !== menu ? meals.find((x) => x.menu === fallback && x.slot === slot) : undefined);
-    if (m) out.push(m);
+    for (const code of order) {
+      const m = meals.find((x) => x.menu === code && x.slot === slot);
+      if (m) { out.push(m); break; }
+    }
   }
   return out;
 }

@@ -7,10 +7,20 @@ export function menuForDate(date: DateStr, s: ScheduleSettings): MenuCode {
   return s.rotation[isoWeekday(date)];
 }
 
-/** The menu a client eats on a date: menu F on fasting weekdays for fasting clients, else the rotation (D710). */
+/**
+ * The menu a client eats on a date (D710, D711): on fasting weekdays, F for clients who fast and eat fish,
+ * G (tofu and soy) for those who don't; otherwise the rotation.
+ */
 export function menuForClient(date: DateStr, fasting: FastingPref | undefined, s: ScheduleSettings): MenuCode {
-  if (fasting && fasting !== "none" && (s.fastingWeekdays ?? []).includes(isoWeekday(date))) return "F";
+  if (fasting && fasting !== "none" && (s.fastingWeekdays ?? []).includes(isoWeekday(date))) return fasting === "with_fish" ? "F" : "G";
   return menuForDate(date, s);
+}
+
+/** Where an empty slot borrows its meal from: G → F → the day's rotation menu; F → rotation. */
+export function menuFallbacks(menu: MenuCode, rotationMenu: MenuCode): MenuCode[] {
+  if (menu === "G") return ["F", rotationMenu];
+  if (menu === "F") return [rotationMenu];
+  return [];
 }
 
 export function isServiceDay(date: DateStr, s: ScheduleSettings): boolean {

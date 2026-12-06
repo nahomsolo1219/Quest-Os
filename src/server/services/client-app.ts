@@ -8,7 +8,7 @@ import {
 import { assertCan, ForbiddenError, type Actor, type Permission } from "@/server/authz";
 import { buildClientMeal } from "@/domain/orders";
 import { profileOf } from "@/domain/nutrition";
-import { changeEffectiveWeek, mealDatesForWeek, menuForClient, nextLockableWeek, weeklyCutoff } from "@/domain/schedule";
+import { changeEffectiveWeek, mealDatesForWeek, menuFallbacks, menuForClient, nextLockableWeek, weeklyCutoff } from "@/domain/schedule";
 import { checkSwapRequest, swapActiveInWeek, swapTouchesMeal } from "@/domain/swaps";
 import { mealsForMenu, sortBySlot } from "@/domain/recipes";
 import { addDays, addisDate, isDateStr, weekStartOf } from "@/domain/time";
@@ -139,7 +139,7 @@ export async function weekMenu(ctx: Ctx, weekStart: DateStr) {
     const md = { ...rotationDay, menu: menuForClient(rotationDay.serviceDate, p.fasting, settings.schedule) };
     return {
     serviceDate: md.serviceDate, dropDate: md.dropDate, menu: md.menu,
-    meals: sortBySlot(mealsForMenu(data.meals, md.menu, rotationDay.menu)).map((m): MealCard => {
+    meals: sortBySlot(mealsForMenu(data.meals, md.menu, menuFallbacks(md.menu, rotationDay.menu))).map((m): MealCard => {
       const d = buildClientMeal(m, p, md, data, { schedule: settings.schedule, pricing: settings.pricing, roundGramsTo: settings.nutrition.roundGramsTo });
       return { mealId: d.mealId, mealName: d.mealName, slot: d.slot, kcal: d.kcal, proteinG: d.proteinG, carbG: d.carbG, fatG: d.fatG,
         eatBy: null, items: itemsSummary(d.items), conflicts: d.conflicts };

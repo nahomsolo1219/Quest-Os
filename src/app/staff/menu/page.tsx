@@ -36,8 +36,9 @@ export default async function MenuPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         {o.menus.map((m) => (
           <section key={m.menu} aria-label={`Menu ${m.menu}`} className="rounded-2xl border bg-card p-4">
-            <h2 className="text-lg font-semibold">{m.fasting ? "Fasting menu" : `Menu ${m.menu}`} <span className="text-sm font-normal text-muted-foreground">· {m.days.length ? m.days.join(", ") : "not on any day"}{m.fasting ? ", for fasting clients" : ""}</span></h2>
-            {m.fasting ? <p className="mt-1 text-sm text-muted-foreground">No meat, eggs or dairy. Clients who fast with fish get tilapia instead of lentils at lunch. An empty slot falls back to that day&apos;s normal meal.</p> : null}
+            <h2 className="text-lg font-semibold">{m.menu === "F" ? "Fasting, with fish" : m.menu === "G" ? "Fasting, no fish" : `Menu ${m.menu}`} <span className="text-sm font-normal text-muted-foreground">· {m.days.length ? m.days.join(", ") : "not on any day"}{m.fasting ? ", for fasting clients" : ""}</span></h2>
+            {m.menu === "F" ? <p className="mt-1 text-sm text-muted-foreground">No meat, eggs, dairy or injera. Fish: Nile perch and tuna. Keep breakfast and snack fish-free: the no-fish menu uses them too.</p> : null}
+            {m.menu === "G" ? <p className="mt-1 text-sm text-muted-foreground">Tofu and soy instead of fish. An empty slot uses the fish menu&apos;s meal, so only lunch and dinner need their own.</p> : null}
             <ul className="mt-3 divide-y">
               {m.slots.map(({ slot, meal }) => (
                 <li key={slot} className="py-3">
@@ -49,7 +50,9 @@ export default async function MenuPage() {
                           <Link href={`/staff/menu/meals/${meal.id}`} className="font-medium text-primary underline-offset-4 hover:underline">{meal.name}</Link>
                           <p className="text-sm text-muted-foreground">{meal.kcal} kcal base · {cost(meal)}</p>
                         </>
-                      ) : <p className="text-sm text-warning">No meal. Choose one.</p>}
+                      ) : m.menu === "G" ? <p className="text-sm text-muted-foreground">Same as the fish menu</p>
+                        : m.menu === "F" ? <p className="text-sm text-muted-foreground">Same as that day&apos;s normal menu</p>
+                        : <p className="text-sm text-warning">No meal. Choose one.</p>}
                     </div>
                     {o.canEdit ? <SlotPicker menu={m.menu} slot={slot} options={options[slot] ?? []} /> : null}
                   </div>

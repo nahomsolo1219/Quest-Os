@@ -6,7 +6,7 @@ import type { DbOrTx } from "@db/client";
 import { buildClientMeal, type MenuData } from "@/domain/orders";
 import { priceClient, type PriceResult } from "@/domain/pricing";
 import type { AllSettings } from "@/domain/settings";
-import { menuForClient, menuForDate, type MealDate } from "@/domain/schedule";
+import { menuFallbacks, menuForClient, menuForDate, type MealDate } from "@/domain/schedule";
 import { applyAddons, extraProteinPrice } from "@/domain/swaps";
 import { lineCost, mealsForMenu, resolveMeal, sortBySlot } from "@/domain/recipes";
 import { addDays, weekStartOf } from "@/domain/time";
@@ -35,7 +35,7 @@ export function rotationWeek(data: MenuData, settings: AllSettings, q: Omit<Quot
     const date = addDays(monday, i);
     const rotationMenu = menuForDate(date, settings.schedule);
     const md: MealDate = { serviceDate: date, cookDate: date, dropDate: date, menu: menuForClient(date, q.fasting, settings.schedule) };
-    const dayMeals = sortBySlot(mealsForMenu(data.meals, md.menu, rotationMenu));
+    const dayMeals = sortBySlot(mealsForMenu(data.meals, md.menu, menuFallbacks(md.menu, rotationMenu)));
     week.push(dayMeals.map((m) => {
       const draft = buildClientMeal(m, {
         profile: q.profile, allergies: q.allergies ?? [], dislikes: q.dislikes ?? [], swapRuleIds: q.swapRuleIds ?? [],
