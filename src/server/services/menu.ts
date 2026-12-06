@@ -36,8 +36,8 @@ export async function menuOverview(ctx: Ctx) {
   const { rotation, serviceDays, fastingWeekdays } = settings.schedule;
   const menus = MENU_CODES.map((menu) => ({
     menu,
-    fasting: menu === "F",
-    days: menu === "F"
+    fasting: menu === "F" || menu === "G",
+    days: menu === "F" || menu === "G"
       ? (fastingWeekdays ?? []).filter((d) => serviceDays.includes(d)).map((d) => WEEKDAY[d]!)
       : ([1, 2, 3, 4, 5, 6, 7] as const).filter((d) => rotation[d] === menu && serviceDays.includes(d)).map((d) => WEEKDAY[d]!),
     slots: SLOTS.map((slot) => {

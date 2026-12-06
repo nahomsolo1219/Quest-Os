@@ -1,69 +1,117 @@
-// Fasting menu starter (D710): the first draft of menu F (no meat, eggs or dairy) and the "fasting with fish" swap,
-// added once if missing. The nutritionist edits the meals in Staff › Menu; this never overwrites them.
-import { eq, inArray } from "drizzle-orm";
-import { ingredients, meals, partIngredients, parts, swapRules } from "@db/schema";
+// Fasting menus starter (D710, D711): first drafts of menu F (fasting with fish: Nile perch, tuna) and menu G
+// (fasting without fish: tofu and soy), no meat, eggs, dairy or injera. Added once if missing; the nutritionist
+// edits them in Staff › Menu and this never overwrites her changes. It also retires the very first draft (D710:
+// lentils, shiro, injera and a lentil → tilapia swap) when nobody has edited or ordered it.
+import { and, eq, inArray } from "drizzle-orm";
+import { ingredients, meals, orderMeals, partIngredients, parts, swapRules } from "@db/schema";
 import type { DbOrTx } from "@db/client";
-import type { PartCategory, Slot } from "@/domain/types";
+import type { FoodGroup, MenuCode, PartCategory, PurchaseUnit, Slot } from "@/domain/types";
 import { FASTING_FISH_RULE } from "./client-plan";
 import { recomputePortionsRaw } from "./portions";
 
-const NEW_INGREDIENTS = [
-  { slug: "red-lentils", name: "Red lentils (misir)", kcal: 352, proteinG: 24.6, carbG: 63, fatG: 1.1 },
-  { slug: "shiro-powder", name: "Shiro powder", kcal: 380, proteinG: 20, carbG: 58, fatG: 6 },
-  { slug: "chickpeas", name: "Chickpeas, dry", kcal: 364, proteinG: 19, carbG: 61, fatG: 6 },
+type NewIngredient = { slug: string; name: string; foodGroup: FoodGroup; purchaseUnit: PurchaseUnit; gramsPerUnit: number; kcal: number; proteinG: number; carbG: number; fatG: number; shortShelfLife?: boolean };
+const NEW_INGREDIENTS: NewIngredient[] = [
+  { slug: "nile-perch-fillet", name: "Nile perch fillet", foodGroup: "fish", purchaseUnit: "kg", gramsPerUnit: 1000, kcal: 90, proteinG: 19, carbG: 0, fatG: 1.5, shortShelfLife: true },
+  { slug: "tuna-in-water", name: "Tuna in water, drained", foodGroup: "fish", purchaseUnit: "kg", gramsPerUnit: 1000, kcal: 116, proteinG: 26, carbG: 0, fatG: 1 },
+  { slug: "tofu-firm", name: "Tofu, firm", foodGroup: "legumes", purchaseUnit: "kg", gramsPerUnit: 1000, kcal: 144, proteinG: 15.7, carbG: 3.5, fatG: 8.7 },
+  { slug: "soy-milk", name: "Soy milk, unsweetened", foodGroup: "other", purchaseUnit: "litre", gramsPerUnit: 1000, kcal: 54, proteinG: 3.3, carbG: 6, fatG: 1.8 },
+  { slug: "chickpeas", name: "Chickpeas, dry", foodGroup: "legumes", purchaseUnit: "kg", gramsPerUnit: 1000, kcal: 364, proteinG: 19, carbG: 61, fatG: 6 },
 ];
 
 type DraftPart = { name: string; category: PartCategory; unit: "g" | "piece"; items: [slug: string, qty: number][] };
-const MEALS: { code: string; slot: Slot; name: string; description: string; keepsDays: number; pantry: string[]; parts: DraftPart[] }[] = [
-  { code: "F-breakfast", slot: "breakfast", name: "Peanut butter banana oats", description: "Oats cooked with banana and cinnamon, peanut butter on top. No dairy.", keepsDays: 3,
-    pantry: ["cinnamon"], parts: [
-      { name: "Oats", category: "carb", unit: "g", items: [["oats", 60]] },
-      { name: "Banana", category: "fruit", unit: "g", items: [["banana", 90]] },
-      { name: "Peanut butter", category: "fat", unit: "g", items: [["peanut-butter", 20]] },
+type DraftMeal = { code: string; menu: MenuCode; slot: Slot; name: string; description: string; keepsDays: number; pantry: string[]; parts: DraftPart[] };
+const VEG = (tomatoes: number, onion: number, peppers: number): [string, number][] => [["tomatoes", tomatoes], ["onion", onion], ["green-peppers", peppers]];
+
+const MEALS: DraftMeal[] = [
+  // menu F: fasting with fish. Breakfast and snack are fish-free; menu G uses them too.
+  { code: "FF-breakfast", menu: "F", slot: "breakfast", name: "Peanut butter banana oats with soy milk", description: "Oats cooked in soy milk with banana and cinnamon, peanut butter on top.",
+    keepsDays: 3, pantry: ["cinnamon"], parts: [
+      { name: "Oats", category: "carb", unit: "g", items: [["oats", 60], ["soy-milk", 200]] },
+      { name: "Banana", category: "fruit", unit: "g", items: [["banana", 80]] },
+      { name: "Peanut butter", category: "fat", unit: "g", items: [["peanut-butter", 15]] },
     ] },
-  { code: "F-lunch", slot: "lunch", name: "Misir wot with rice and gomen", description: "Red lentil wot with rice and Habesha gomen.", keepsDays: 3,
-    pantry: ["berbere", "garlic", "ginger"], parts: [
-      { name: "Misir wot", category: "protein", unit: "g", items: [["red-lentils", 70], ["onion", 30]] },
+  { code: "FF-lunch", menu: "F", slot: "lunch", name: "Nile perch tibs with rice", description: "Nile perch tibs with tomato, onion and green pepper, over rice.",
+    keepsDays: 2, pantry: ["garlic", "rosemary", "mitmita"], parts: [
+      { name: "Nile perch tibs", category: "protein", unit: "g", items: [["nile-perch-fillet", 160]] },
       { name: "Rice", category: "carb", unit: "g", items: [["rice", 60]] },
-      { name: "Gomen", category: "veg", unit: "g", items: [["habesha-gomen", 120]] },
+      { name: "Vegetables", category: "veg", unit: "g", items: VEG(60, 30, 40) },
       { name: "Oil", category: "fat", unit: "g", items: [["cooking-oil", 8]] },
     ] },
-  { code: "F-dinner", slot: "dinner", name: "Shiro with injera and tomato salad", description: "Shiro wot with injera and a fresh tomato and onion salad.", keepsDays: 2,
-    pantry: ["berbere", "garlic"], parts: [
-      { name: "Shiro", category: "protein", unit: "g", items: [["shiro-powder", 50]] },
-      { name: "Injera", category: "carb", unit: "piece", items: [["injera", 1]] },
-      { name: "Tomato salad", category: "veg", unit: "g", items: [["tomatoes", 80], ["onion", 20]] },
+  { code: "FF-dinner", menu: "F", slot: "dinner", name: "Tuna pasta in tomato sauce", description: "Pasta with tuna in a garlic and tomato sauce.",
+    keepsDays: 3, pantry: ["garlic", "oregano"], parts: [
+      { name: "Tuna", category: "protein", unit: "g", items: [["tuna-in-water", 100]] },
+      { name: "Pasta", category: "carb", unit: "g", items: [["pasta", 70]] },
+      { name: "Tomato sauce", category: "veg", unit: "g", items: VEG(120, 20, 0).filter(([, q]) => q > 0) },
       { name: "Oil", category: "fat", unit: "g", items: [["cooking-oil", 8]] },
     ] },
-  { code: "F-snack", slot: "snack", name: "Roasted chickpeas and papaya", description: "Crunchy spiced chickpeas with fresh papaya.", keepsDays: 3,
-    pantry: ["mitmita", "salt"], parts: [
+  { code: "FF-snack", menu: "F", slot: "snack", name: "Roasted chickpeas and papaya", description: "Crunchy spiced chickpeas with fresh papaya.",
+    keepsDays: 3, pantry: ["mitmita", "salt"], parts: [
       { name: "Roasted chickpeas", category: "protein", unit: "g", items: [["chickpeas", 40]] },
       { name: "Papaya", category: "fruit", unit: "g", items: [["papaya", 150]] },
     ] },
+  // menu G: fasting without fish. Only lunch and dinner; breakfast and snack come from menu F.
+  { code: "FG-lunch", menu: "G", slot: "lunch", name: "Tofu tibs with rice", description: "Tofu tibs with tomato, onion and green pepper, over rice.",
+    keepsDays: 3, pantry: ["garlic", "rosemary", "mitmita"], parts: [
+      { name: "Tofu tibs", category: "protein", unit: "g", items: [["tofu-firm", 180]] },
+      { name: "Rice", category: "carb", unit: "g", items: [["rice", 60]] },
+      { name: "Vegetables", category: "veg", unit: "g", items: VEG(60, 30, 40) },
+      { name: "Oil", category: "fat", unit: "g", items: [["cooking-oil", 6]] },
+    ] },
+  { code: "FG-dinner", menu: "G", slot: "dinner", name: "Tofu bolognese pasta", description: "Pasta with crumbled tofu in a garlic and tomato sauce.",
+    keepsDays: 3, pantry: ["garlic", "oregano"], parts: [
+      { name: "Tofu", category: "protein", unit: "g", items: [["tofu-firm", 160]] },
+      { name: "Pasta", category: "carb", unit: "g", items: [["pasta", 70]] },
+      { name: "Tomato sauce", category: "veg", unit: "g", items: VEG(120, 20, 0).filter(([, q]) => q > 0) },
+      { name: "Oil", category: "fat", unit: "g", items: [["cooking-oil", 6]] },
+    ] },
 ];
 
-/** Adds the missing ingredients, the fasting meals (only when menu F is empty) and the fish swap. Returns what it added. */
+/** The first draft (D710) and the names it was added with: removed only while still exactly that. */
+const FIRST_DRAFT: Record<string, string> = {
+  "F-breakfast": "Peanut butter banana oats", "F-lunch": "Misir wot with rice and gomen",
+  "F-dinner": "Shiro with injera and tomato salad", "F-snack": "Roasted chickpeas and papaya",
+};
+
+async function retireFirstDraft(tx: DbOrTx, added: string[]) {
+  const old = await tx.select({ id: meals.id, code: meals.code, name: meals.name, createdAt: meals.createdAt, updatedAt: meals.updatedAt })
+    .from(meals).where(inArray(meals.code, Object.keys(FIRST_DRAFT)));
+  for (const m of old) {
+    const untouched = FIRST_DRAFT[m.code] === m.name && m.updatedAt.getTime() - m.createdAt.getTime() < 1000;
+    if (!untouched) continue;
+    const [used] = await tx.select({ id: orderMeals.id }).from(orderMeals).where(eq(orderMeals.mealId, m.id)).limit(1);
+    if (used) await tx.update(meals).set({ menu: null }).where(eq(meals.id, m.id));
+    else await tx.delete(meals).where(eq(meals.id, m.id));
+    added.push(`retired ${m.code}`);
+  }
+  const off = await tx.update(swapRules).set({ active: false }).where(and(eq(swapRules.code, FASTING_FISH_RULE), eq(swapRules.active, true))).returning({ id: swapRules.id });
+  if (off.length) added.push(`switched off ${FASTING_FISH_RULE}`);
+}
+
+/** Adds missing ingredients and, for each of menus F and G that is empty, its draft meals. Returns what changed. */
 export async function ensureFastingMenu(db: DbOrTx): Promise<string[]> {
   const added: string[] = [];
   return db.transaction(async (tx) => {
     for (const i of NEW_INGREDIENTS) {
       const r = await tx.insert(ingredients).values({
-        slug: i.slug, name: i.name, foodGroup: "legumes", purchaseUnit: "kg", gramsPerUnit: 1000, nutritionBasis: "per_100g",
-        kcal: i.kcal, proteinG: i.proteinG, carbG: i.carbG, fatG: i.fatG,
+        slug: i.slug, name: i.name, foodGroup: i.foodGroup, purchaseUnit: i.purchaseUnit, gramsPerUnit: i.gramsPerUnit, nutritionBasis: "per_100g",
+        kcal: i.kcal, proteinG: i.proteinG, carbG: i.carbG, fatG: i.fatG, shortShelfLife: i.shortShelfLife ?? false,
       }).onConflictDoNothing().returning({ id: ingredients.id });
       if (r.length) added.push(`ingredient ${i.slug}`);
     }
-    const slugs = [...new Set(MEALS.flatMap((m) => m.parts.flatMap((p) => p.items.map(([s]) => s))).concat("tilapia-fillet"))];
+    await retireFirstDraft(tx, added);
+
+    const slugs = [...new Set(MEALS.flatMap((m) => m.parts.flatMap((p) => p.items.map(([s]) => s))))];
     const rows = await tx.select({ id: ingredients.id, slug: ingredients.slug }).from(ingredients).where(inArray(ingredients.slug, slugs));
     const idOf = new Map(rows.map((r) => [r.slug, r.id]));
-    const missing = slugs.filter((s) => !idOf.has(s));
-    if (missing.length) return added; // a stripped-down database (tests); nothing to build from
+    if (slugs.some((s) => !idOf.has(s))) return added; // a stripped-down database (tests); nothing to build from
 
-    const onF = await tx.select({ id: meals.id }).from(meals).where(eq(meals.menu, "F"));
-    const existingCodes = new Set((await tx.select({ code: meals.code }).from(meals).where(inArray(meals.code, MEALS.map((m) => m.code)))).map((r) => r.code));
-    if (onF.length === 0 && existingCodes.size === 0) {
-      for (const [mi, m] of MEALS.entries()) {
-        const [meal] = await tx.insert(meals).values({ code: m.code, menu: "F", slot: m.slot, name: m.name, description: m.description,
+    for (const menu of ["F", "G"] as const) {
+      const [onMenu] = await tx.select({ id: meals.id }).from(meals).where(eq(meals.menu, menu)).limit(1);
+      if (onMenu) continue;
+      for (const [mi, m] of MEALS.filter((x) => x.menu === menu).entries()) {
+        const [exists] = await tx.select({ id: meals.id }).from(meals).where(eq(meals.code, m.code));
+        if (exists) continue; // taken off the menu on purpose: leave it in the library
+        const [meal] = await tx.insert(meals).values({ code: m.code, menu, slot: m.slot, name: m.name, description: m.description,
           keepsDays: m.keepsDays, pantry: m.pantry, sort: 500 + mi }).returning({ id: meals.id });
         for (const [pi, p] of m.parts.entries()) {
           const base = Math.round(p.items.reduce((n, [, q]) => n + q, 0) * 10) / 10;
@@ -72,16 +120,6 @@ export async function ensureFastingMenu(db: DbOrTx): Promise<string[]> {
         }
         added.push(`meal ${m.code}`);
       }
-    }
-
-    const [rule] = await tx.select({ id: swapRules.id }).from(swapRules).where(eq(swapRules.code, FASTING_FISH_RULE));
-    if (!rule) {
-      await tx.insert(swapRules).values({
-        code: FASTING_FISH_RULE, label: "Fasting with fish: tilapia instead of lentils", fromKind: "ingredient",
-        fromIngredientIds: [idOf.get("red-lentils")!], fromMealCodes: ["F-lunch"], toIngredientId: idOf.get("tilapia-fillet")!,
-        qtyMode: "multiply", qtyValue: 2, costMode: "price_difference", active: true, sort: 900,
-      });
-      added.push(`swap ${FASTING_FISH_RULE}`);
     }
     if (added.length) await recomputePortionsRaw(tx, null);
     return added;

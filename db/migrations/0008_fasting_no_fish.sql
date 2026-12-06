@@ -1,0 +1,1 @@
+ALTER TYPE "public"."menu_code" ADD VALUE 'G';
