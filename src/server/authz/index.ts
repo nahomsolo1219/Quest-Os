@@ -118,6 +118,9 @@ export const PERMISSIONS = {
   "checkins.write": [N],
   "checkins.readOwn": [CL],
   "checkins.writeOwn": [CL], // own weight
+  /** weekly check-in forms (D716): send a form link, review answers and write action items */
+  "checkinForms.send": [O, OP, N],
+  "checkinForms.review": [O, N],
   // dashboard, partners
   "dashboard.read": [O],
   "partners.read": [O],

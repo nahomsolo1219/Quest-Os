@@ -15,6 +15,7 @@ const PLAN_TABLES = [
   "delivery_drops", "checkins", "partner_contributions", "notifications", "job_runs", "telegram_links",
   "community_posts", "community_comments", "community_reactions", "challenges", "challenge_checkins",
   "meal_ratings", "community_reports", "community_mutes",
+  "checkin_forms", // D716: weekly check-in forms
 ];
 
 /** Added after PLAN section 3 (staff tour milestone): per-user tour progress, keyed by (user_id, tour_id). */
@@ -22,7 +23,7 @@ const TOUR_TABLES = ["tour_progress"];
 
 const DEMO_TABLES = [
   "user", "clients", "subscriptions", "invoices", "payments", "weekly_orders", "checkins", "community_posts",
-  "partner_contributions", "purchases", "stock_counts",
+  "partner_contributions", "purchases", "stock_counts", "checkin_forms",
 ];
 
 describe("schema", () => {

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { runAction } from "@/server/actions";
 import { decideSwap, logCheckin, recordConsultation, setNutrition } from "@/server/services/nutrition";
 import { recomputePortions, setPortionCell } from "@/server/services/portions";
+import { reviewCheckinForm, sendCheckinForm } from "@/server/services/checkin-forms";
 import { addisInstant } from "@/domain/time";
 import { PROFILES, SIZES, GOALS } from "@/domain/types";
 import { S } from "./strings";
@@ -67,4 +68,19 @@ export async function recomputeAction() {
   });
   revalidatePath("/staff/nutrition", "layout");
   return r.ok ? { ...r, message: S.recomputed(r.data.flagged) } : r;
+}
+
+const sendFormSchema = z.object({ clientId: uuid });
+/** Opens a check-in form for the client now; returns the link and a WhatsApp link with the message filled in (D716). */
+export async function sendCheckinFormAction(input: z.infer<typeof sendFormSchema>) {
+  const r = await runAction(sendFormSchema, input, (ctx, d) => sendCheckinForm(ctx, d.clientId), "Check-in link ready.");
+  revalidatePath("/staff", "layout");
+  return r;
+}
+
+const reviewSchema = z.object({ id: z.uuid(), actionItems: z.string().max(2000).optional() });
+export async function reviewCheckinFormAction(input: z.infer<typeof reviewSchema>) {
+  const r = await runAction(reviewSchema, input, (ctx, d) => reviewCheckinForm(ctx, d), "Reviewed.");
+  revalidatePath("/staff", "layout");
+  return r.ok ? { ...r, message: r.data.hasActions ? "Reviewed. Action items sent to the team." : "Reviewed." } : r;
 }

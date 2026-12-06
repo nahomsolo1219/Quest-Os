@@ -130,7 +130,7 @@ export function ClientProfileForm({ clientId, defaults, areas, mode = "full", su
         {field("address", S.address)}
         <Select id="pf-area" label={S.area} placeholder={S.chooseArea} options={areas.map((a) => [a.id, a.name])} reg={form.register("areaId")} />
         {field("landmark", S.landmark)}
-        {intake ? null : <Select id="pf-checkin" label={S.checkInDay} placeholder={S.notSet} options={Object.entries(WEEKDAY_LABEL)} reg={form.register("checkInWeekday")} />}
+        <Select id="pf-checkin" label={S.checkInDay} placeholder={S.notSet} options={Object.entries(WEEKDAY_LABEL)} reg={form.register("checkInWeekday")} />
       </div>
       <Button type="submit" className="h-11 w-full sm:w-auto" disabled={pending}>{submitLabel ?? S.saveProfile}</Button>
     </form>

@@ -13,6 +13,8 @@ import { requirePageActor, serviceCtx } from "@/server/session";
 import { can } from "@/server/authz";
 import { getClientDetail, listAreas } from "@/server/services/clients";
 import { planOptions } from "@/server/services/ops";
+import { clientNutrition } from "@/server/services/nutrition";
+import { SetNutritionForm } from "@/components/nutrition/set-nutrition-form";
 import { ServiceError } from "@/server/services/context";
 import { formatBirr } from "@/domain/money";
 import { profileLabel } from "@/domain/format";
@@ -55,6 +57,23 @@ export default async function OnboardPage({ params, searchParams }: { params: Pr
         <IntakeStep clientId={c.id} areas={areas} defaults={{ firstName: c.firstName, lastName: c.lastName, address: c.address, areaId: c.areaId, landmark: c.landmark,
           allergies: c.allergies, dislikes: c.dislikes, sex: c.sex, age: c.age, weightG: c.weightG, heightCm: c.heightCm, activity: c.activity, goal: c.goal, checkInWeekday: c.checkInWeekday, fasting: c.fasting }} />
       </>
+    );
+  } else if (step === "nutrition" && can(actor, "nutrition.write")) {
+    // the nutritionist picks goal and size right here (D717)
+    const n = await clientNutrition(ctx, c.id);
+    const cur = n.current?.p ?? null;
+    const sug = n.suggestion;
+    const defaults = cur
+      ? { size: cur.size, goal: cur.goal, kcalTarget: cur.kcalTarget, proteinG: cur.proteinG, carbG: cur.carbG, fatG: cur.fatG, note: "" }
+      : sug && c.goal ? { size: sug.size, goal: c.goal, kcalTarget: sug.sizeKcal, proteinG: sug.proteinG, carbG: sug.carbG, fatG: sug.fatG, note: "" } : null;
+    body = !defaults ? (
+      <p className="text-sm font-medium text-danger">Fill in sex, age, weight, height, activity and goal on the <Link className="underline" href={href("intake")}>intake step</Link> first.</p>
+    ) : (
+      <div className="space-y-4">
+        {cur && !cur.provisional ? <ToneBadge tone="good">Saved: {cur.size} · {cur.kcalTarget} kcal. Next, message operations to set up the plan.</ToneBadge> : null}
+        <SetNutritionForm clientId={c.id} defaults={defaults} presets={n.presets} help="Pick the goal and size, then press Save."
+          suggestion={sug && c.goal ? { size: sug.size, goal: c.goal, kcal: sug.sizeKcal, proteinG: sug.proteinG, carbG: sug.carbG, fatG: sug.fatG } : null} />
+      </div>
     );
   } else if (step === "nutrition") {
     const s = d.suggestion;

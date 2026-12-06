@@ -53,7 +53,7 @@ export const S = {
   height: "Height (cm)",
   activity: "Activity",
   goal: "Goal",
-  checkInDay: "Check-in day",
+  checkInDay: "Weekly check-in day (the form goes out at 9:00)",
   notSet: "Not set",
 
   account: "Sign-in account",

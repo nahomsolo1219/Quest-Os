@@ -151,10 +151,13 @@ describe("jobs", () => {
       await tx.update(s.subscriptions).set({ endDate: "2026-10-25" }).where(eq(s.subscriptions.id, sub.id));
       await runJob(tx as never, "daily-renewals", at("2026-10-20T06:00:00Z")); // 5 days left
       await runJob(tx as never, "daily-renewals", at("2026-10-20T06:30:00Z")); // again: no duplicate
-      // check-in reminders go to active clients whose check-in weekday is today (Tuesday = 2)
-      const tuesday = await tx.select().from(s.clients).where(and(eq(s.clients.checkInWeekday, 2), eq(s.clients.status, "active"), sql`${s.clients.userId} is not null`));
-      const checkinNotes = await tx.select().from(s.notifications).where(and(eq(s.notifications.kind, "reminder.checkin"), sql`${s.notifications.dedupeKey} like 'checkin:2026-10-20:%'`));
-      expect(checkinNotes.length).toBe(tuesday.length);
+      // check-in forms (D716) go to active clients whose check-in weekday is today (Tuesday = 2), once
+      const tuesday = await tx.select().from(s.clients).where(and(eq(s.clients.checkInWeekday, 2), eq(s.clients.status, "active")));
+      const forms = await tx.select().from(s.checkinForms).where(eq(s.checkinForms.dueDate, "2026-10-20"));
+      expect(forms.length).toBe(tuesday.length);
+      const withLogin = tuesday.filter((c) => c.userId).length;
+      const checkinNotes = await tx.select().from(s.notifications).where(and(eq(s.notifications.kind, "reminder.checkin"), sql`${s.notifications.dedupeKey} like 'checkin-form:%'`));
+      expect(checkinNotes.length).toBe(withLogin);
       const five = await tx.select().from(s.notifications).where(eq(s.notifications.kind, "reminder.renewal"));
       expect(five.length).toBeGreaterThanOrEqual(1);
       expect(five.every((n) => n.title.includes("5 days"))).toBe(true);

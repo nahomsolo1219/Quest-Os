@@ -27,6 +27,36 @@ export const checkins = pgTable(
   ],
 );
 
+/**
+ * Weekly check-in form (D716): sent to the client on their check-in day as a link that works without signing in.
+ * The client answers a few questions; the nutritionist reviews them and writes action items for the team.
+ */
+export const checkinForms = pgTable(
+  "checkin_forms",
+  {
+    id: id(),
+    clientId: uuid("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+    /** Addis date the form was sent for */
+    dueDate: date("due_date", { mode: "string" }).notNull(),
+    /** random link token (unguessable); the link stops working 7 days after sentAt */
+    token: text("token").notNull().unique(),
+    sentAt: tstz("sent_at").notNull().defaultNow(),
+    remindedAt: tstz("reminded_at"),
+    submittedAt: tstz("submitted_at"),
+    answers: jsonb("answers"),
+    checkinId: uuid("checkin_id").references(() => checkins.id, { onDelete: "set null" }),
+    reviewedAt: tstz("reviewed_at"),
+    reviewedBy: uuid("reviewed_by").references(() => user.id, { onDelete: "set null" }),
+    actionItems: text("action_items"),
+    isDemo: isDemo(),
+    ...timestamps(),
+  },
+  (t) => [
+    unique("checkin_forms_client_date_uq").on(t.clientId, t.dueDate),
+    index("checkin_forms_open_idx").on(t.submittedAt, t.sentAt),
+  ],
+);
+
 export const partnerContributions = pgTable(
   "partner_contributions",
   {
