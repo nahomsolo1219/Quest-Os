@@ -58,7 +58,8 @@ export function createAuth(db: Db) {
       },
     },
     session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
-    advanced: { database: { generateId: "uuid" } },
+    // Railway puts the visitor's IP in X-Forwarded-For; without it every sign-in shares one rate-limit bucket.
+    advanced: { database: { generateId: "uuid" }, ipAddress: { ipAddressHeaders: ["x-forwarded-for", "x-real-ip"] } },
     plugins: [
       phoneNumber({
         requireVerification: false,
