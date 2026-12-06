@@ -14,7 +14,7 @@ const NEW_INGREDIENTS: NewIngredient[] = [
   { slug: "nile-perch-fillet", name: "Nile perch fillet", foodGroup: "fish", purchaseUnit: "kg", gramsPerUnit: 1000, kcal: 90, proteinG: 19, carbG: 0, fatG: 1.5, shortShelfLife: true },
   { slug: "tuna-in-water", name: "Tuna in water, drained", foodGroup: "fish", purchaseUnit: "kg", gramsPerUnit: 1000, kcal: 116, proteinG: 26, carbG: 0, fatG: 1 },
   { slug: "tofu-firm", name: "Tofu, firm", foodGroup: "legumes", purchaseUnit: "kg", gramsPerUnit: 1000, kcal: 144, proteinG: 15.7, carbG: 3.5, fatG: 8.7 },
-  { slug: "flaxseed-ground", name: "Flaxseed, ground (telba)", foodGroup: "other", purchaseUnit: "kg", gramsPerUnit: 1000, kcal: 534, proteinG: 18.3, carbG: 28.9, fatG: 42.2 },
+  { slug: "fava-beans-dry", name: "Fava beans, dry (for ful)", foodGroup: "legumes", purchaseUnit: "kg", gramsPerUnit: 1000, kcal: 341, proteinG: 26, carbG: 58, fatG: 1.5 },
   { slug: "chickpeas", name: "Chickpeas, dry", foodGroup: "legumes", purchaseUnit: "kg", gramsPerUnit: 1000, kcal: 364, proteinG: 19, carbG: 61, fatG: 6 },
 ];
 
@@ -24,11 +24,11 @@ const VEG = (tomatoes: number, onion: number, peppers: number): [string, number]
 
 const MEALS: DraftMeal[] = [
   // menu F: fasting with fish. Breakfast and snack are fish-free; menu G uses them too.
-  { code: "FF-breakfast", menu: "F", slot: "breakfast", name: "Peanut butter banana oats with telba", description: "Oats cooked with banana, cinnamon and ground telba, peanut butter on top.",
-    keepsDays: 3, pantry: ["cinnamon"], parts: [
-      { name: "Oats", category: "carb", unit: "g", items: [["oats", 60], ["flaxseed-ground", 10]] },
-      { name: "Banana", category: "fruit", unit: "g", items: [["banana", 80]] },
-      { name: "Peanut butter", category: "fat", unit: "g", items: [["peanut-butter", 15]] },
+  { code: "FF-breakfast", menu: "F", slot: "breakfast", name: "Ful with bread", description: "Ethiopian-style ful: fava beans with onion, tomato, green pepper and garlic, with a whole-wheat roll.",
+    keepsDays: 3, pantry: ["garlic", "cumin", "berbere", "salt"], parts: [
+      { name: "Ful", category: "protein", unit: "g", items: [["fava-beans-dry", 60], ["onion", 30], ["tomatoes", 60], ["green-peppers", 30]] },
+      { name: "Bread", category: "carb", unit: "g", items: [["whole-wheat-bread", 60]] },
+      { name: "Oil", category: "fat", unit: "g", items: [["cooking-oil", 8]] },
     ] },
   { code: "FF-lunch", menu: "F", slot: "lunch", name: "Lemon-garlic Nile perch with rice and vegetables", description: "Baked Nile perch with lemon, garlic and herbs, rice and sautéed zucchini, carrot and green beans.",
     keepsDays: 2, pantry: ["lemon", "garlic", "parsley"], parts: [
@@ -68,7 +68,7 @@ const MEALS: DraftMeal[] = [
 
 /** Earlier names of draft meals (D712): an untouched draft with one of these names is rewritten to the current recipe. */
 const EARLIER_NAMES: Record<string, string[]> = {
-  "FF-breakfast": ["Peanut butter banana oats with soy milk"],
+  "FF-breakfast": ["Peanut butter banana oats with soy milk", "Peanut butter banana oats with telba"],
   "FF-lunch": ["Nile perch tibs with rice"],
   "FG-lunch": ["Tofu tibs with rice"],
   "FG-dinner": ["Tofu bolognese pasta"],
