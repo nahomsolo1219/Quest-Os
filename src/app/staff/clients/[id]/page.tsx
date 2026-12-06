@@ -57,7 +57,6 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
   const c = d.client;
   const sub = d.subscription;
   const today = addisDate(ctx.now);
-  const canWrite = can(actor, "clients.write");
   const isOwner = can(actor, "discounts.apply");
   const receipts = new Map<string, string>();
   for (const inv of d.invoices) for (const p of inv.payments) if (p.receiptKey) receipts.set(p.id, await receiptUrl(ctx, p.receiptKey));
@@ -75,7 +74,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
           <a href={`tel:${c.phone}`} className="underline-offset-2 hover:underline">{formatEthiopianPhone(c.phone)}</a>
           {c.leadSource ? <span>· {SOURCE_LABEL[c.leadSource]}</span> : null}
         </span>}
-        actions={canWrite && (!sub || c.status === "lead") ? <Button asChild className="h-11"><Link href={`/staff/clients/${c.id}/onboard`} data-tour="client-onboard">{S.onboard}</Link></Button> : null}
+        actions={can(actor, "clients.intake") && (!sub || c.status === "lead") ? <Button asChild className="h-11"><Link href={`/staff/clients/${c.id}/onboard`} data-tour="client-onboard">{S.onboard}</Link></Button> : null}
       />
 
       {d.conflicts.length ? (
@@ -102,7 +101,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
             <Card>
               <CardHeader><CardTitle>{S.tabs.profile}</CardTitle></CardHeader>
               <CardContent>
-                {canWrite || can(actor, "clients.writeBodyStats") ? (
+                {can(actor, "clients.intake") || can(actor, "clients.writeBodyStats") ? (
                   <ClientProfileForm clientId={c.id} areas={areas} defaults={{ firstName: c.firstName, lastName: c.lastName, address: c.address, areaId: c.areaId, landmark: c.landmark, allergies: c.allergies, dislikes: c.dislikes, sex: c.sex, age: c.age, weightG: c.weightG, heightCm: c.heightCm, activity: c.activity, goal: c.goal, checkInWeekday: c.checkInWeekday, fasting: c.fasting }} />
                 ) : null}
               </CardContent>
@@ -203,7 +202,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
               ) : null}
             </>
           ) : (
-            <EmptyState title={S.noPlan} action={canWrite ? <Button asChild className="h-11"><Link href={`/staff/clients/${c.id}/onboard`}>{S.onboard}</Link></Button> : null} />
+            <EmptyState title={S.noPlan} action={can(actor, "clients.intake") ? <Button asChild className="h-11"><Link href={`/staff/clients/${c.id}/onboard`}>{S.onboard}</Link></Button> : null} />
           )}
         </TabsContent>
 
