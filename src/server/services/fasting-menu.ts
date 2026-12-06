@@ -1,5 +1,5 @@
 // Fasting menus starter (D710, D711): first drafts of menu F (fasting with fish: Nile perch, tuna) and menu G
-// (fasting without fish: tofu and soy), no meat, eggs, dairy, injera or tibs. Added once if missing; the nutritionist
+// (fasting without fish: tofu), no meat, eggs, dairy, injera or tibs. Added once if missing; the nutritionist
 // edits them in Staff › Menu and this never overwrites her changes. It also retires the very first draft (D710:
 // lentils, shiro, injera and a lentil → tilapia swap) when nobody has edited or ordered it.
 import { and, eq, inArray } from "drizzle-orm";
@@ -14,7 +14,7 @@ const NEW_INGREDIENTS: NewIngredient[] = [
   { slug: "nile-perch-fillet", name: "Nile perch fillet", foodGroup: "fish", purchaseUnit: "kg", gramsPerUnit: 1000, kcal: 90, proteinG: 19, carbG: 0, fatG: 1.5, shortShelfLife: true },
   { slug: "tuna-in-water", name: "Tuna in water, drained", foodGroup: "fish", purchaseUnit: "kg", gramsPerUnit: 1000, kcal: 116, proteinG: 26, carbG: 0, fatG: 1 },
   { slug: "tofu-firm", name: "Tofu, firm", foodGroup: "legumes", purchaseUnit: "kg", gramsPerUnit: 1000, kcal: 144, proteinG: 15.7, carbG: 3.5, fatG: 8.7 },
-  { slug: "soy-milk", name: "Soy milk, unsweetened", foodGroup: "other", purchaseUnit: "litre", gramsPerUnit: 1000, kcal: 54, proteinG: 3.3, carbG: 6, fatG: 1.8 },
+  { slug: "flaxseed-ground", name: "Flaxseed, ground (telba)", foodGroup: "other", purchaseUnit: "kg", gramsPerUnit: 1000, kcal: 534, proteinG: 18.3, carbG: 28.9, fatG: 42.2 },
   { slug: "chickpeas", name: "Chickpeas, dry", foodGroup: "legumes", purchaseUnit: "kg", gramsPerUnit: 1000, kcal: 364, proteinG: 19, carbG: 61, fatG: 6 },
 ];
 
@@ -24,9 +24,9 @@ const VEG = (tomatoes: number, onion: number, peppers: number): [string, number]
 
 const MEALS: DraftMeal[] = [
   // menu F: fasting with fish. Breakfast and snack are fish-free; menu G uses them too.
-  { code: "FF-breakfast", menu: "F", slot: "breakfast", name: "Peanut butter banana oats with soy milk", description: "Oats cooked in soy milk with banana and cinnamon, peanut butter on top.",
+  { code: "FF-breakfast", menu: "F", slot: "breakfast", name: "Peanut butter banana oats with telba", description: "Oats cooked with banana, cinnamon and ground telba, peanut butter on top.",
     keepsDays: 3, pantry: ["cinnamon"], parts: [
-      { name: "Oats", category: "carb", unit: "g", items: [["oats", 60], ["soy-milk", 200]] },
+      { name: "Oats", category: "carb", unit: "g", items: [["oats", 60], ["flaxseed-ground", 10]] },
       { name: "Banana", category: "fruit", unit: "g", items: [["banana", 80]] },
       { name: "Peanut butter", category: "fat", unit: "g", items: [["peanut-butter", 15]] },
     ] },
@@ -68,6 +68,7 @@ const MEALS: DraftMeal[] = [
 
 /** Earlier names of draft meals (D712): an untouched draft with one of these names is rewritten to the current recipe. */
 const EARLIER_NAMES: Record<string, string[]> = {
+  "FF-breakfast": ["Peanut butter banana oats with soy milk"],
   "FF-lunch": ["Nile perch tibs with rice"],
   "FG-lunch": ["Tofu tibs with rice"],
   "FG-dinner": ["Tofu bolognese pasta"],

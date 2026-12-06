@@ -38,7 +38,7 @@ export default async function MenuPage() {
           <section key={m.menu} aria-label={`Menu ${m.menu}`} className="rounded-2xl border bg-card p-4">
             <h2 className="text-lg font-semibold">{m.menu === "F" ? "Fasting, with fish" : m.menu === "G" ? "Fasting, no fish" : `Menu ${m.menu}`} <span className="text-sm font-normal text-muted-foreground">· {m.days.length ? m.days.join(", ") : "not on any day"}{m.fasting ? ", for fasting clients" : ""}</span></h2>
             {m.menu === "F" ? <p className="mt-1 text-sm text-muted-foreground">No meat, eggs, dairy or injera. Fish: Nile perch and tuna. Keep breakfast and snack fish-free: the no-fish menu uses them too.</p> : null}
-            {m.menu === "G" ? <p className="mt-1 text-sm text-muted-foreground">Tofu and soy instead of fish. An empty slot uses the fish menu&apos;s meal, so only lunch and dinner need their own.</p> : null}
+            {m.menu === "G" ? <p className="mt-1 text-sm text-muted-foreground">Tofu instead of fish. An empty slot uses the fish menu&apos;s meal, so only lunch and dinner need their own.</p> : null}
             <ul className="mt-3 divide-y">
               {m.slots.map(({ slot, meal }) => (
                 <li key={slot} className="py-3">
