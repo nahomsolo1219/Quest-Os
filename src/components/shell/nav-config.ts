@@ -27,6 +27,7 @@ export const STAFF_NAV: NavItem[] = [
   { href: "/delivery/pickup", label: "Pick-up list", roles: ["operations", "delivery"], icon: "pickup", section: "Kitchen & delivery" },
   { href: "/delivery", label: "My drops", roles: ["delivery"], icon: "drops", section: "Kitchen & delivery" },
   { href: "/staff/community", label: "Community", roles: ["owner", "operations", "coach"], icon: "community", section: "Community" },
+  { href: "/staff/menu", label: "Menu", roles: ["owner", "nutritionist"], icon: "menu", section: "Admin" },
   { href: "/staff/nutrition", label: "Nutrition", roles: ["owner", "nutritionist"], icon: "nutrition", section: "Admin" },
   { href: "/staff/partners", label: "Partners", roles: ["owner"], icon: "partners", section: "Admin" },
   { href: "/staff/settings", label: "Settings", roles: ["owner", "operations", "nutritionist"], icon: "settings", section: "Admin" },
