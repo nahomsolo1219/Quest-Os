@@ -1,7 +1,7 @@
 // Settings schemas and defaults. Stored in the `settings` table as one jsonb row per key.
 // Owners edit them in /staff/settings; every change is audit-logged.
 import { z } from "zod";
-import { DELIVERY_OPTIONS, FOOD_GROUPS, MENU_CODES } from "./types";
+import { DELIVERY_OPTIONS, FOOD_GROUPS, ROTATION_MENU_CODES } from "./types";
 
 const birr = z.number().int().nonnegative();
 const pct = z.number().min(0).max(1);
@@ -96,9 +96,11 @@ export const DEFAULT_NUTRITION: NutritionSettings = {
 export const scheduleSettingsSchema = z.object({
   /** ISO weekday (1 = Monday … 7 = Sunday) -> menu */
   rotation: z.object({
-    1: z.enum(MENU_CODES), 2: z.enum(MENU_CODES), 3: z.enum(MENU_CODES), 4: z.enum(MENU_CODES),
-    5: z.enum(MENU_CODES), 6: z.enum(MENU_CODES), 7: z.enum(MENU_CODES),
+    1: z.enum(ROTATION_MENU_CODES), 2: z.enum(ROTATION_MENU_CODES), 3: z.enum(ROTATION_MENU_CODES), 4: z.enum(ROTATION_MENU_CODES),
+    5: z.enum(ROTATION_MENU_CODES), 6: z.enum(ROTATION_MENU_CODES), 7: z.enum(ROTATION_MENU_CODES),
   }),
+  /** ISO weekdays fasting clients get menu F instead of the rotation menu (D710); Wed and Fri */
+  fastingWeekdays: z.array(z.number().int().min(1).max(7)),
   /** ISO weekdays the kitchen cooks and delivers */
   serviceDays: z.array(z.number().int().min(1).max(7)).min(1),
   /** when Sunday is not a service day, Sunday's meals are cooked and dropped with Saturday */
@@ -118,6 +120,7 @@ export type ScheduleSettings = z.infer<typeof scheduleSettingsSchema>;
 
 export const DEFAULT_SCHEDULE: ScheduleSettings = {
   rotation: { 1: "A", 2: "B", 3: "C", 4: "D", 5: "A", 6: "B", 7: "C" },
+  fastingWeekdays: [3, 5],
   serviceDays: [1, 2, 3, 4, 5, 6],
   sundayWithSaturday: true,
   weeklyCutoffWeekday: 4,

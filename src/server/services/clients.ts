@@ -10,9 +10,9 @@ import { createClientUser, setUserPassword } from "@/server/auth";
 import { findConflicts, conflictText } from "@/domain/swaps";
 import { suggestNutrition, type NutritionSuggestion } from "@/domain/nutrition";
 import { normalizeEthiopianPhone } from "@/domain/phone";
-import { changeEffectiveWeek, menuForDate } from "@/domain/schedule";
+import { changeEffectiveWeek, menuForClient } from "@/domain/schedule";
 import { addDays } from "@/domain/time";
-import type { Activity, ClientStatus, DateStr, Goal, LeadSource, MenuCode, Sex, Slot } from "@/domain/types";
+import { FASTING_PREFS, type Activity, type ClientStatus, type DateStr, type FastingPref, type Goal, type LeadSource, type MenuCode, type Sex, type Slot } from "@/domain/types";
 import { writeAudit } from "./audit";
 import { loadClientPlanInputs } from "./client-plan";
 import { actorUserId, ServiceError, type Ctx } from "./context";
@@ -122,11 +122,11 @@ export async function clientConflicts(ctx: Ctx, clientId: string): Promise<MealC
   if (!plan) throw new ServiceError("Client not found.");
   if (plan.allergies.length === 0 && plan.dislikes.length === 0) return [];
   const days = rotationWeek(data, settings, { profile: plan.profile, swapRuleIds: plan.swapRuleIds, addonSlots: plan.addons.map((a) => a.slot),
-    allergies: plan.allergies, dislikes: plan.dislikes }, week);
+    allergies: plan.allergies, dislikes: plan.dislikes, fasting: plan.fasting }, week);
   const out: MealConflict[] = [];
   const seen = new Set<string>();
   days.forEach((meals, i) => {
-    const menu = menuForDate(addDays(week, i), settings.schedule);
+    const menu = menuForClient(addDays(week, i), plan.fasting, settings.schedule);
     for (const m of meals) {
       if (seen.has(m.mealId)) continue;
       seen.add(m.mealId);
@@ -255,11 +255,12 @@ export type ClientUpdate = Partial<{
   activity: Activity | null;
   goal: Goal | null;
   checkInWeekday: number | null;
+  fasting: FastingPref;
 }>;
 
 const BODY_FIELDS = new Set(["sex", "age", "weightG", "heightCm", "activity", "goal", "notes"]);
 /** Fields that change what is cooked or where it goes: they enter at the next weekly lock (business rule 2). */
-const NEXT_LOCK_FIELDS = new Set(["address", "areaId", "landmark", "allergies", "dislikes"]);
+const NEXT_LOCK_FIELDS = new Set(["address", "areaId", "landmark", "allergies", "dislikes", "fasting"]);
 
 const cleanList = (xs: string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolean))];
 
@@ -286,6 +287,7 @@ export async function updateClient(ctx: Ctx, clientId: string, fields: ClientUpd
   if (next.weightG != null && (!Number.isInteger(next.weightG) || next.weightG < 30000 || next.weightG > 300000)) throw new ServiceError("Weight must be 30 to 300 kg.");
   if (next.heightCm != null && (!Number.isInteger(next.heightCm) || next.heightCm < 120 || next.heightCm > 230)) throw new ServiceError("Height must be 120 to 230 cm.");
   if (next.checkInWeekday != null && (!Number.isInteger(next.checkInWeekday) || next.checkInWeekday < 1 || next.checkInWeekday > 7)) throw new ServiceError("Choose a check-in day.");
+  if (next.fasting !== undefined && !FASTING_PREFS.includes(next.fasting)) throw new ServiceError("Choose a fasting option.");
   if (next.areaId) {
     const [a] = await ctx.db.select({ id: areas.id }).from(areas).where(eq(areas.id, next.areaId));
     if (!a) throw new ServiceError("Choose an area from the list.");

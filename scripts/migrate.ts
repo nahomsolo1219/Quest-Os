@@ -7,6 +7,18 @@ async function main() {
   if (!url) throw new Error("DATABASE_URL is not set");
   await runMigrations(url);
   console.log("Migrations applied");
+  if (!process.argv.includes("--test")) {
+    // The fasting menu's first draft (D710): added once when missing, never overwritten.
+    const { createDb } = await import("../db/client");
+    const { ensureFastingMenu } = await import("../src/server/services/fasting-menu");
+    const { db, sql } = createDb(url, { max: 1 });
+    try {
+      const added = await ensureFastingMenu(db);
+      if (added.length) console.log(`Fasting menu: added ${added.join(", ")}`);
+    } finally {
+      await sql.end({ timeout: 5 });
+    }
+  }
   // First owner from Railway variables (D702); a no-op unless both are set.
   const username = process.env.BOOTSTRAP_OWNER_USERNAME, password = process.env.BOOTSTRAP_OWNER_PASSWORD;
   if (username && password && !process.argv.includes("--test")) {

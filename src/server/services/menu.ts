@@ -33,10 +33,13 @@ export async function menuOverview(ctx: Ctx) {
   assertCan(ctx.actor, "menu.read");
   const [data, settings] = await Promise.all([loadMenuData(ctx.db), loadSettings(ctx.db)]);
   const cards = new Map(data.mealList.map((m) => [m.id, card(m, mealSizeTable(m, portionsFor(data.portions, m), data.ingredients))]));
-  const { rotation, serviceDays } = settings.schedule;
+  const { rotation, serviceDays, fastingWeekdays } = settings.schedule;
   const menus = MENU_CODES.map((menu) => ({
     menu,
-    days: ([1, 2, 3, 4, 5, 6, 7] as const).filter((d) => rotation[d] === menu && serviceDays.includes(d)).map((d) => WEEKDAY[d]!),
+    fasting: menu === "F",
+    days: menu === "F"
+      ? (fastingWeekdays ?? []).filter((d) => serviceDays.includes(d)).map((d) => WEEKDAY[d]!)
+      : ([1, 2, 3, 4, 5, 6, 7] as const).filter((d) => rotation[d] === menu && serviceDays.includes(d)).map((d) => WEEKDAY[d]!),
     slots: SLOTS.map((slot) => {
       const m = data.mealList.find((x) => x.menu === menu && x.slot === slot);
       return { slot, meal: m ? cards.get(m.id)! : null };

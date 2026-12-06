@@ -50,6 +50,13 @@
       "when": 1796275461835,
       "tag": "0006_staff_username",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796537773615,
+      "tag": "0007_fasting_menu",
+      "breakpoints": true
     }
   ]
 }

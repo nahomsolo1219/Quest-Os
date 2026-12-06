@@ -8,7 +8,7 @@ import { priceLockedUntil, quickStartAmount, type PriceBreakdown } from "@/domai
 import { nextLockableWeek, quickStartPlan, weekLockedAt, weeklyCutoff } from "@/domain/schedule";
 import { applyPause, invoicePeriods, invoiceAmount, pausedServiceDays, renewedEndDate, subscriptionEndDate } from "@/domain/subscriptions";
 import { addDays, addisDate, weekStartOf } from "@/domain/time";
-import type { BillingPeriod, DateStr, DeliveryOption, Slot } from "@/domain/types";
+import type { BillingPeriod, DateStr, DeliveryOption, FastingPref, Slot } from "@/domain/types";
 import { writeAudit } from "./audit";
 import { loadClientPlanInputs } from "./client-plan";
 import { actorUserId, ServiceError, type Ctx } from "./context";
@@ -40,7 +40,7 @@ async function quoteFor(db: DbOrTx, clientId: string, packageId: string, deliver
   // the choices in force from `choicesWeek` (default: the next lockable week, so changes already made count)
   const plan = (await loadClientPlanInputs(db, [clientId], choicesWeek ?? weekStartOf(today))).get(clientId)!;
   const choices: PricedChoices = standardMenu ? { swapRuleIds: [], addonSlots: [] } : { swapRuleIds: plan.swapRuleIds, addonSlots: plan.addons.map((a) => a.slot) };
-  const quote = await quotePrice(db, { profile: profileOf(np.size, np.goal), deliveryOption, packageId, ...choices }, today);
+  const quote = await quotePrice(db, { profile: profileOf(np.size, np.goal), deliveryOption, packageId, ...choices, fasting: plan.fasting }, today);
   if (!quote.ok) throw new ServiceError(`Price cannot be published yet: price missing for ${quote.missing.join(", ")}.`, "price_missing");
   return { quote, np, choices };
 }
@@ -268,8 +268,9 @@ async function repriceForPlanChangeLocked(ctx: Ctx, clientId: string, effectiveW
     const plan = (await loadClientPlanInputs(ctx.db, [clientId], week)).get(clientId)!;
     return { swapRuleIds: plan.swapRuleIds, addonSlots: plan.addons.map((a) => a.slot) };
   };
+  const [{ fasting }] = await ctx.db.select({ fasting: clients.fasting }).from(clients).where(eq(clients.id, clientId));
   const priceWith = (c: PricedChoices) => quotePrice(ctx.db, { profile: profileOf(np.size, np.goal), deliveryOption: sub.deliveryOption,
-    packageId: sub.packageId, ...c }, effectiveWeek);
+    packageId: sub.packageId, ...c, fasting: fasting as FastingPref }, effectiveWeek);
   // "before" = the choices the current price already reflects, so each change is counted once and a withdrawn
   // change is taken back (older plans without the record fall back to the week before)
   const priced = (sub.priceBreakdown as { pricedChoices?: PricedChoices } | null)?.pricedChoices ?? await choicesIn(addDays(effectiveWeek, -7));

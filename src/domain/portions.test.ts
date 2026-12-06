@@ -3,7 +3,7 @@ import { clampedRound, computeProfilePortions, portionGroupOf, roundPortion } fr
 import { indexIngredients, itemMacros, resolvePart, sumMacros } from "./recipes";
 import { seedIngredients, seedMenuDay } from "./seed-domain";
 import { DEFAULT_NUTRITION as N } from "./settings";
-import { MENU_CODES, PROFILES } from "./types";
+import { ROTATION_MENU_CODES as MENU_CODES, PROFILES } from "./types";
 import { sizeAndGoalOf, macroTargets } from "./nutrition";
 
 const ING = indexIngredients(seedIngredients());

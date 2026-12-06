@@ -36,7 +36,8 @@ export default async function MenuPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         {o.menus.map((m) => (
           <section key={m.menu} aria-label={`Menu ${m.menu}`} className="rounded-2xl border bg-card p-4">
-            <h2 className="text-lg font-semibold">Menu {m.menu} <span className="text-sm font-normal text-muted-foreground">· {m.days.length ? m.days.join(", ") : "not on any day"}</span></h2>
+            <h2 className="text-lg font-semibold">{m.fasting ? "Fasting menu" : `Menu ${m.menu}`} <span className="text-sm font-normal text-muted-foreground">· {m.days.length ? m.days.join(", ") : "not on any day"}{m.fasting ? ", for fasting clients" : ""}</span></h2>
+            {m.fasting ? <p className="mt-1 text-sm text-muted-foreground">No meat, eggs or dairy. Clients who fast with fish get tilapia instead of lentils at lunch. An empty slot falls back to that day&apos;s normal meal.</p> : null}
             <ul className="mt-3 divide-y">
               {m.slots.map(({ slot, meal }) => (
                 <li key={slot} className="py-3">

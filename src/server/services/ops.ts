@@ -306,6 +306,7 @@ export async function onboardingQuote(ctx: Ctx, input: { clientId: string; packa
   const q = await quotePrice(ctx.db, {
     profile: profileOf(np.size, np.goal), deliveryOption: input.deliveryOption, packageId: input.packageId,
     swapRuleIds: input.quickStart ? [] : plan.swapRuleIds, addonSlots: input.quickStart ? [] : plan.addons.map((a) => a.slot),
+    fasting: plan.fasting,
   }, today);
   if (!q.ok) return { ok: false as const, missing: q.missing };
   return { ok: true as const, priceDayBirr: q.priceDayBirr, priceMonth: q.priceMonth, planPrice: q.planPrice };

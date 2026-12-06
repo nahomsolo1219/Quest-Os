@@ -1,6 +1,6 @@
 // Field layouts for the settings groups (plain data passed to the SettingsForm client component).
 import type { FieldGroup } from "@/components/owner/settings-form";
-import { DELIVERY_OPTIONS, FOOD_GROUPS, MENU_CODES } from "@/domain/types";
+import { DELIVERY_OPTIONS, FOOD_GROUPS, ROTATION_MENU_CODES } from "@/domain/types";
 
 export const DELIVERY_LABELS: Record<(typeof DELIVERY_OPTIONS)[number], string> = {
   daily: "Daily, one drop", three_drops: "Three drops a day", every_3_days: "Every 3 days", weekly: "Weekly", pickup: "Pick-up at Adorsi Cafe",
@@ -57,7 +57,8 @@ export const SCHEDULE_FIELDS: FieldGroup[] = [
   { title: "Service days and rotation", fields: [
     { path: "serviceDays", label: "Service days (kitchen cooks and delivers)", kind: "checks", numeric: true, options: WEEKDAYS.map((d, i) => ({ value: String(i + 1), label: d })) },
     { path: "sundayWithSaturday", label: "Deliver Sunday's meals with Saturday's drop", kind: "bool" },
-    ...WEEKDAYS.map((d, i) => ({ path: `rotation.${i + 1}`, label: `${d} menu`, kind: "select" as const, options: MENU_CODES.map((m) => ({ value: m, label: `Menu ${m}` })) })),
+    ...WEEKDAYS.map((d, i) => ({ path: `rotation.${i + 1}`, label: `${d} menu`, kind: "select" as const, options: ROTATION_MENU_CODES.map((m) => ({ value: m, label: `Menu ${m}` })) })),
+    { path: "fastingWeekdays", label: "Fasting days (fasting clients get the fasting menu)", kind: "checks", numeric: true, options: WEEKDAYS.map((d, i) => ({ value: String(i + 1), label: d })) },
   ] },
   { title: "Cutoffs", fields: [
     { path: "weeklyCutoffWeekday", label: "Weekly cutoff day", kind: "select", numeric: true, options: WEEKDAYS.map((d, i) => ({ value: String(i + 1), label: d })) },

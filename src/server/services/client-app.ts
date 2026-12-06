@@ -8,9 +8,9 @@ import {
 import { assertCan, ForbiddenError, type Actor, type Permission } from "@/server/authz";
 import { buildClientMeal } from "@/domain/orders";
 import { profileOf } from "@/domain/nutrition";
-import { changeEffectiveWeek, mealDatesForWeek, nextLockableWeek, weeklyCutoff } from "@/domain/schedule";
+import { changeEffectiveWeek, mealDatesForWeek, menuForClient, nextLockableWeek, weeklyCutoff } from "@/domain/schedule";
 import { checkSwapRequest, swapActiveInWeek, swapTouchesMeal } from "@/domain/swaps";
-import { sortBySlot } from "@/domain/recipes";
+import { mealsForMenu, sortBySlot } from "@/domain/recipes";
 import { addDays, addisDate, isDateStr, weekStartOf } from "@/domain/time";
 import type { DateStr, PaymentMethod, Slot } from "@/domain/types";
 import { SLOTS } from "@/domain/types";
@@ -135,14 +135,17 @@ export async function weekMenu(ctx: Ctx, weekStart: DateStr) {
   const [data, plan] = await Promise.all([loadMenuData(ctx.db), loadClientPlanInputs(ctx.db, [clientId], monday)]);
   const p = plan.get(clientId);
   if (!p) throw new ServiceError("Your record was not found.");
-  const days = mealDatesForWeek(monday, settings.schedule).map((md) => ({
+  const days = mealDatesForWeek(monday, settings.schedule).map((rotationDay) => {
+    const md = { ...rotationDay, menu: menuForClient(rotationDay.serviceDate, p.fasting, settings.schedule) };
+    return {
     serviceDate: md.serviceDate, dropDate: md.dropDate, menu: md.menu,
-    meals: sortBySlot(data.meals.filter((m) => m.menu === md.menu)).map((m): MealCard => {
+    meals: sortBySlot(mealsForMenu(data.meals, md.menu, rotationDay.menu)).map((m): MealCard => {
       const d = buildClientMeal(m, p, md, data, { schedule: settings.schedule, pricing: settings.pricing, roundGramsTo: settings.nutrition.roundGramsTo });
       return { mealId: d.mealId, mealName: d.mealName, slot: d.slot, kcal: d.kcal, proteinG: d.proteinG, carbG: d.carbG, fatG: d.fatG,
         eatBy: null, items: itemsSummary(d.items), conflicts: d.conflicts };
     }),
-  }));
+    };
+  });
   return { weekStart: monday, state: (ctx.now < cutoff ? "open" : "closed") as "open" | "closed", cutoff, profile: p.profile, days };
 }
 

@@ -6,11 +6,11 @@ import type { DbOrTx } from "@db/client";
 import { buildClientMeal, type MenuData } from "@/domain/orders";
 import { priceClient, type PriceResult } from "@/domain/pricing";
 import type { AllSettings } from "@/domain/settings";
-import { menuForDate, type MealDate } from "@/domain/schedule";
+import { menuForClient, menuForDate, type MealDate } from "@/domain/schedule";
 import { applyAddons, extraProteinPrice } from "@/domain/swaps";
-import { lineCost, resolveMeal, sortBySlot } from "@/domain/recipes";
+import { lineCost, mealsForMenu, resolveMeal, sortBySlot } from "@/domain/recipes";
 import { addDays, weekStartOf } from "@/domain/time";
-import type { DateStr, DeliveryOption, Profile, ResolvedMeal, Slot } from "@/domain/types";
+import type { DateStr, DeliveryOption, FastingPref, Profile, ResolvedMeal, Slot } from "@/domain/types";
 import { ServiceError } from "./context";
 import { loadMenuData } from "./menu-data";
 import { loadSettings } from "./settings";
@@ -23,6 +23,8 @@ export type QuoteInput = {
   addonSlots?: Slot[];
   allergies?: string[];
   dislikes?: string[];
+  /** fasting clients eat menu F on fasting weekdays (D710) */
+  fasting?: FastingPref;
 };
 
 /** The client's rotation week (7 menu days by weekday), resolved at their profile with swaps and add-ons. */
@@ -31,8 +33,9 @@ export function rotationWeek(data: MenuData, settings: AllSettings, q: Omit<Quot
   const week: ResolvedMeal[][] = [];
   for (let i = 0; i < settings.pricing.menuDaysPerWeek && i < 7; i++) {
     const date = addDays(monday, i);
-    const md: MealDate = { serviceDate: date, cookDate: date, dropDate: date, menu: menuForDate(date, settings.schedule) };
-    const dayMeals = sortBySlot(data.meals.filter((m) => m.menu === md.menu));
+    const rotationMenu = menuForDate(date, settings.schedule);
+    const md: MealDate = { serviceDate: date, cookDate: date, dropDate: date, menu: menuForClient(date, q.fasting, settings.schedule) };
+    const dayMeals = sortBySlot(mealsForMenu(data.meals, md.menu, rotationMenu));
     week.push(dayMeals.map((m) => {
       const draft = buildClientMeal(m, {
         profile: q.profile, allergies: q.allergies ?? [], dislikes: q.dislikes ?? [], swapRuleIds: q.swapRuleIds ?? [],

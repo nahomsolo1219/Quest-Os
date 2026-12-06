@@ -25,6 +25,7 @@ export function tourNow(today: string, realNow: Date = new Date()): Date {
 export async function seedAll(db: DbOrTx, opts: { demo?: boolean; today?: string; tourData?: boolean; now?: Date } = {}) {
   await seedReference(db);
   const portions = await seedPortions(db);
+
   const today = opts.today ?? addisToday();
   const demo = opts.demo === false ? null : await seedDemo(db, { today });
   // tour data only on top of a demo seeded just now (it is not idempotent)
@@ -47,7 +48,11 @@ export async function resetDemoDatabase(url: string, opts: { today?: string; now
       const rows = await tx.execute<{ name: string }>(dsql`select quote_ident(tablename) as name from pg_tables where schemaname = 'public'`);
       const names = [...rows].map((r) => `public.${r.name}`);
       if (names.length) await tx.execute(dsql.raw(`truncate table ${names.join(", ")} restart identity cascade`));
-      return seedAll(tx, { demo: true, tourData: true, today: opts.today, now: opts.now });
+      const r = await seedAll(tx, { demo: true, tourData: true, today: opts.today, now: opts.now });
+      // the fasting menu's first draft (D710), as on the live app
+      const { ensureFastingMenu } = await import("../../src/server/services/fasting-menu");
+      await ensureFastingMenu(tx);
+      return r;
     });
   } finally {
     await sql.end({ timeout: 5 });

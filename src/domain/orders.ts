@@ -1,13 +1,13 @@
 // Weekly lock and order building (business rules 1, 2, 6; PLAN section 7; DECISIONS D020).
 import { eatBy } from "./production";
-import { isShortShelfLife, mealMacros, resolveMeal, roundMacros, sortBySlot, type IngredientIndex, type QtyByPartId } from "./recipes";
-import { alignToDrops, mealDatesForWeek, type MealDate } from "./schedule";
+import { isShortShelfLife, mealMacros, mealsForMenu, resolveMeal, roundMacros, sortBySlot, type IngredientIndex, type QtyByPartId } from "./recipes";
+import { alignToDrops, mealDatesForWeek, menuForClient, type MealDate } from "./schedule";
 import type { PricingSettings, ScheduleSettings } from "./settings";
 import { coveredDates, isPausedWeek, type InvoiceRange, type Pause } from "./subscriptions";
 import { applySwaps, conflictText, findConflicts, type Addon, type Conflict, type SwapRule } from "./swaps";
 import { addDays, weekStartOf } from "./time";
 import type {
-  DateStr, DeliveryOption, Meal, MenuCode, OrderStatus, Profile, ResolvedItem, ResolvedMeal, Slot, SubscriptionStatus,
+  DateStr, DeliveryOption, FastingPref, Meal, MenuCode, OrderStatus, Profile, ResolvedItem, ResolvedMeal, Slot, SubscriptionStatus,
 } from "./types";
 
 export type MenuData = {
@@ -30,6 +30,8 @@ export type OrderClient = {
   /** ids of swap rules in force for the week */
   swapRuleIds: string[];
   addons: Addon[];
+  /** Orthodox fasting: menu F on fasting weekdays (D710) */
+  fasting?: FastingPref;
 };
 
 export type OrderMealDraft = {
@@ -103,13 +105,17 @@ export function buildClientMeal(
 /** Order days for the given meal dates (shared by the weekly lock and quick start). */
 export function buildOrderDays(client: OrderClient, mealDates: MealDate[], data: MenuData, s: BuildSettings): OrderDayDraft[] {
   const aligned = alignToDrops(client.deliveryOption, mealDates);
-  return aligned.map((md) => ({
-    serviceDate: md.serviceDate,
-    cookDate: md.cookDate,
-    dropDate: md.dropDate,
-    menu: md.menu,
-    meals: sortBySlot(data.meals.filter((m) => m.menu === md.menu)).map((m) => buildClientMeal(m, client, md, data, s)),
-  }));
+  return aligned.map((md) => {
+    const menu = menuForClient(md.serviceDate, client.fasting, s.schedule);
+    const day = { ...md, menu };
+    return {
+      serviceDate: md.serviceDate,
+      cookDate: md.cookDate,
+      dropDate: md.dropDate,
+      menu,
+      meals: sortBySlot(mealsForMenu(data.meals, menu, md.menu)).map((m) => buildClientMeal(m, client, day, data, s)),
+    };
+  });
 }
 
 export type LockClient = OrderClient & {

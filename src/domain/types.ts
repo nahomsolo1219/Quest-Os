@@ -37,7 +37,11 @@ export type PurchaseUnit = (typeof PURCHASE_UNITS)[number];
 export const PART_CATEGORIES = ["protein", "carb", "fat", "veg", "dairy", "fruit", "sauce", "seasoning"] as const;
 export type PartCategory = (typeof PART_CATEGORIES)[number];
 
-export const MENU_CODES = ["A", "B", "C", "D"] as const;
+export const MENU_CODES = ["A", "B", "C", "D", "F"] as const;
+/** the regular rotation; F is the fasting menu served to fasting clients on fasting weekdays (D710) */
+export const ROTATION_MENU_CODES = ["A", "B", "C", "D"] as const;
+export const FASTING_PREFS = ["none", "no_fish", "with_fish"] as const;
+export type FastingPref = (typeof FASTING_PREFS)[number];
 export type MenuCode = (typeof MENU_CODES)[number];
 
 export const SLOTS = ["breakfast", "lunch", "dinner", "snack"] as const;

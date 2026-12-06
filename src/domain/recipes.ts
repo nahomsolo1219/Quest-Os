@@ -1,6 +1,6 @@
 // Recipes: macros, ingredient use and cost of parts and meals, computed from ingredient data (SPEC docs 3-5).
 import type { PricingSettings } from "./settings";
-import type { Ingredient, Macros, Meal, Part, PartCategory, ResolvedItem, ResolvedMeal, Slot } from "./types";
+import type { Ingredient, Macros, Meal, MenuCode, Part, PartCategory, ResolvedItem, ResolvedMeal, Slot } from "./types";
 
 export type IngredientIndex = Record<string, Ingredient>;
 export type QtyByPartId = Record<string, number>;
@@ -167,6 +167,19 @@ export function mealCost(
   });
   const ok = missing.size === 0;
   return { costBirr: ok ? cost : null, bufferedBirr: ok ? buffered : null, lines, missing: [...missing].sort() };
+}
+
+/**
+ * The meals served for a menu, one per slot. A slot the menu has no meal for (e.g. a fasting menu still being built)
+ * falls back to the rotation menu's meal, so nobody gets an empty slot (D710).
+ */
+export function mealsForMenu<M extends Pick<Meal, "menu" | "slot">>(meals: M[], menu: MenuCode, fallback?: MenuCode): M[] {
+  const out: M[] = [];
+  for (const slot of SLOT_ORDER) {
+    const m = meals.find((x) => x.menu === menu && x.slot === slot) ?? (fallback && fallback !== menu ? meals.find((x) => x.menu === fallback && x.slot === slot) : undefined);
+    if (m) out.push(m);
+  }
+  return out;
 }
 
 /** True when any ingredient in the items has a short shelf life (fish, injera). */

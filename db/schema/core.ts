@@ -48,6 +48,8 @@ export const clients = pgTable(
     phone: text("phone").notNull().unique(),
     email: text("email"),
     status: clientStatusEnum("status").notNull().default("lead"),
+    /** Orthodox fasting on the fasting weekdays: none | no_fish | with_fish (D710) */
+    fasting: text("fasting").notNull().default("none"),
     leadSource: leadSourceEnum("lead_source"),
     leadNotes: text("lead_notes"),
     sex: sexEnum("sex"),
@@ -71,6 +73,7 @@ export const clients = pgTable(
     ...timestamps(),
   },
   (t) => [
+    check("clients_fasting_chk", sql`${t.fasting} in ('none', 'no_fish', 'with_fish')`),
     index("clients_status_idx").on(t.status),
     index("clients_area_id_idx").on(t.areaId),
     check("clients_check_in_weekday_chk", sql`${t.checkInWeekday} is null or ${t.checkInWeekday} between 1 and 7`),

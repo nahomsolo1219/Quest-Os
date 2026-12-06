@@ -39,7 +39,7 @@ export const S = {
   conflictsBody: "These meals still contain something this client cannot or will not eat. Set a swap or tell the nutritionist.",
   saveProfile: "Save profile",
   saved: "Saved.",
-  effectiveFrom: (week: string) => `Saved. Address, allergy and dislike changes apply from the week of ${week}.`,
+  effectiveFrom: (week: string) => `Saved. Address, allergy, dislike and fasting changes apply from the week of ${week}.`,
   address: "Address",
   area: "Area",
   chooseArea: "Choose an area",

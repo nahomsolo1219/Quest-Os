@@ -17,6 +17,11 @@ async function main() {
     if (result.demo?.skipped) console.log("Demo data already present, skipped");
     else if (result.demo) console.log("Demo data:", result.demo);
     if (result.tour) console.log("Tour data:", JSON.stringify(result.tour));
+    if (!args.includes("--test")) {
+      const { ensureFastingMenu } = await import("../../src/server/services/fasting-menu");
+      const added = await ensureFastingMenu(db);
+      if (added.length) console.log(`Fasting menu: added ${added.join(", ")}`);
+    }
   } finally {
     await sql.end({ timeout: 5 });
   }
