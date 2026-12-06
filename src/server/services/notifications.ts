@@ -58,7 +58,7 @@ async function telegramChats(db: DbOrTx, userIds: string[], clientFacing: boolea
 
 /** Client-facing notifications link into the client app (or nowhere); staff alerts link to /staff, /kitchen, /delivery. */
 function isClientFacing(link: string | null): boolean {
-  return !link || link.startsWith("/app");
+  return !link || link.startsWith("/app") || link.startsWith("/c/");
 }
 
 function appUrl() {

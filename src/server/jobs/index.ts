@@ -3,7 +3,7 @@
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { clients, jobRuns, subscriptions } from "@db/schema";
 import type { DbOrTx as Db } from "@db/client";
-import { renewalRemindersDue, checkinDue } from "@/domain/checkins";
+import { renewalRemindersDue } from "@/domain/checkins";
 import { formatBirr } from "@/domain/money";
 import { nextServiceDay, weekLockedAt, weeklyCutoff, nextLockableWeek } from "@/domain/schedule";
 import { addisDate, formatDate } from "@/domain/time";
@@ -12,6 +12,7 @@ import { notify, sendCommunityDigests, userIdsWithRoles } from "@/server/service
 import { ensureDrops, lockQuickStarts, lockWeekOrders } from "@/server/services/orders";
 import { loadSettings } from "@/server/services/settings";
 import { sendChallengeReminders } from "@/server/services/community";
+import { remindCheckinForms, sendDueCheckinForms } from "@/server/services/checkin-forms";
 import { endExpiredPlans, repriceRenewedPlansAtLockEnd } from "@/server/services/subscriptions";
 import { SYSTEM_ACTOR } from "@/server/services/context";
 
@@ -130,12 +131,11 @@ const jobs: Record<JobName, (c: JobCtx) => Promise<{ runKey: string; result: Job
       renewals += await notify(db, { userIds: await userIdsWithRoles(db, ["operations"]), kind: "ops.renewal_due", title: `${row.firstName ?? "A client"}: ${title.toLowerCase()}`,
         body: `End date ${formatDate(row.s.endDate)}.`, link: `/staff/clients/${row.s.clientId}`, dedupeKey: `renewal-ops:${row.s.id}:${row.s.endDate}:${due.daysLeft}` });
     }
-    const users = await activeClientUsers(db);
-    const checkins = users.filter((u) => checkinDue(u, today));
-    const ci = await notify(db, { userIds: checkins.map((u) => u.userId!), kind: "reminder.checkin", title: "Check-in day", body: "Log your weight today.",
-      link: "/app/progress", dedupeKey: `checkin:${today}` });
+    // weekly check-in forms (D716): send today's, remind yesterday's once, tell the nutritionist what's open
+    const ci = await sendDueCheckinForms(db, now);
+    const checkinFollowUp = await remindCheckinForms(db, now);
     const digests = await sendCommunityDigests(db);
-    return { runKey: today, result: { ended, repriced, renewals, checkinReminders: ci, digests } };
+    return { runKey: today, result: { ended, repriced, renewals, checkinForms: ci, checkinFollowUp, digests } };
   },
 };
 

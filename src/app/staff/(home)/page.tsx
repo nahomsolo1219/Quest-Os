@@ -10,12 +10,15 @@ import { requirePageActor, serviceCtx } from "@/server/session";
 import { todaySummary, todayTasks } from "@/server/services/ops";
 import { formatAddisDateTime, formatDate } from "@/domain/time";
 import { S } from "../strings";
+import { NutritionistToday } from "./nutritionist-today";
 
 export const dynamic = "force-dynamic";
 
 export default async function TodayPage() {
   const actor = await requirePageActor("owner", "operations", "nutritionist");
   const ctx = await serviceCtx(actor);
+  // the nutritionist gets her own simple to-do list (D717); owner and operations keep the ops view
+  if (!actor.roles.some((r) => r === "owner" || r === "operations")) return <NutritionistToday ctx={ctx} />;
   const [t, tasks] = await Promise.all([todaySummary(ctx), todayTasks(ctx)]);
   const open = tasks.filter((x) => x.count > 0);
   return (

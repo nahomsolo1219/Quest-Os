@@ -7,6 +7,10 @@ import { CheckinForm } from "@/components/nutrition/checkin-form";
 import { requirePageActor, serviceCtx } from "@/server/session";
 import { can } from "@/server/authz";
 import { checkinList } from "@/server/services/nutrition";
+import { checkinFormsOverview } from "@/server/services/checkin-forms";
+import { SendCheckinButton } from "@/components/nutrition/send-checkin";
+import { Button } from "@/components/ui/button";
+import { addisDate } from "@/domain/time";
 import { displayName } from "@/domain/format";
 import { daysBetween, formatDate } from "@/domain/time";
 import { S } from "../strings";
@@ -16,10 +20,30 @@ export const metadata = { title: "Check-ins" };
 
 export default async function CheckinsPage() {
   const actor = await requirePageActor("owner", "operations", "nutritionist");
-  const d = await checkinList(await serviceCtx(actor));
+  const ctx = await serviceCtx(actor);
+  const [d, forms] = await Promise.all([checkinList(ctx), checkinFormsOverview(ctx)]);
+  const openForms = [...forms.toReview, ...forms.notFilled, ...forms.waiting];
+  const stateLabel = { to_review: "Filled in: read it", not_filled: "Not filled in", waiting: "Sent, waiting" } as const;
   return (
     <div className="space-y-6">
       <PageHeader title={S.tabs.checkins} description={S.checkinsIntro} />
+      <Card>
+        <CardHeader><CardTitle>Weekly check-in forms</CardTitle></CardHeader>
+        <CardContent className="space-y-2">
+          <p className="text-sm text-muted-foreground">Each client gets a short form on their check-in day and one reminder the next day. Filled-in forms show up on Today.</p>
+          {openForms.length === 0 ? <EmptyState title="No open check-ins." /> : (
+            <ul className="divide-y">
+              {openForms.map((f) => (
+                <li key={f.id} className="flex min-h-14 flex-wrap items-center justify-between gap-2 py-2">
+                  <span><span className="font-medium">{f.name}</span> <span className="text-sm text-muted-foreground">· sent {formatDate(addisDate(f.sentAt))} · {stateLabel[f.state as keyof typeof stateLabel]}</span></span>
+                  {f.state === "to_review" ? <Button asChild className="h-11"><Link href={`/staff/nutrition/checkins/${f.id}`}>Read</Link></Button>
+                    : f.whatsapp ? <Button asChild variant="outline" className="h-11"><a href={f.whatsapp} target="_blank" rel="noreferrer">WhatsApp</a></Button> : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card data-tour="checkins-due">
           <CardHeader><CardTitle>{S.overdueTitle} ({d.overdue.length})</CardTitle></CardHeader>
@@ -28,10 +52,13 @@ export default async function CheckinsPage() {
               <ul className="divide-y">
                 {d.overdue.map((c) => (
                   <li key={c.id}>
-                    <Link href={`/staff/nutrition/clients/${c.id}`} className="flex min-h-11 items-center justify-between py-2 hover:text-primary">
-                      <span className="font-medium">{displayName(c.firstName, c.lastName)}</span>
-                      <span className="text-sm text-warning">{c.last ? `Last ${formatDate(c.last)} (${daysBetween(c.last, d.today)} days)` : "Never checked in"}</span>
-                    </Link>
+                    <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 py-2">
+                      <Link href={`/staff/nutrition/clients/${c.id}`} className="hover:text-primary">
+                        <span className="font-medium">{displayName(c.firstName, c.lastName)}</span>
+                        <span className="block text-sm text-warning">{c.last ? `Last ${formatDate(c.last)} (${daysBetween(c.last, d.today)} days)` : "Never checked in"}</span>
+                      </Link>
+                      {can(actor, "checkinForms.send") ? <SendCheckinButton clientId={c.id} variant="outline" /> : null}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -40,7 +67,7 @@ export default async function CheckinsPage() {
         </Card>
         {can(actor, "checkins.write") ? (
           <Card>
-            <CardHeader><CardTitle>{S.logCheckin}</CardTitle></CardHeader>
+            <CardHeader><CardTitle>{S.logCheckin}</CardTitle><p className="text-sm text-muted-foreground">Only for a check-in you did on the phone. Normally the client fills in the form.</p></CardHeader>
             <CardContent>
               {d.clients.length === 0 ? <EmptyState title="No active clients to check in." /> :
                 <CheckinForm today={d.today} clients={d.clients.map((c) => ({ id: c.id, name: displayName(c.firstName, c.lastName) }))} />}

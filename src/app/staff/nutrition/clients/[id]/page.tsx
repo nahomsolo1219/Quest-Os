@@ -11,6 +11,9 @@ import { SetNutritionForm } from "@/components/nutrition/set-nutrition-form";
 import { requirePageActor, serviceCtx } from "@/server/session";
 import { ServiceError } from "@/server/services/context";
 import { clientNutrition } from "@/server/services/nutrition";
+import { formsForClient } from "@/server/services/checkin-forms";
+import { SendCheckinButton } from "@/components/nutrition/send-checkin";
+import { can } from "@/server/authz";
 import { displayName } from "@/domain/format";
 import { addisDate, addisTime, formatAddisDateTime, formatDate } from "@/domain/time";
 import { S } from "../../strings";
@@ -20,6 +23,9 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Client nutrition" };
 
 const ACTIVITY: Record<string, string> = { sedentary: "Sedentary", light: "Light", moderate: "Moderate", very_active: "Very active", athlete: "Athlete" };
+const SIZE_NAME: Record<string, string> = { S: "Small", M: "Medium", L: "Large" };
+const WEEKDAY = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const FORM_STATE = { waiting: "sent, waiting", not_filled: "not filled in", expired: "not filled in (expired)", to_review: "filled in, not read yet", done: "read" } as const;
 const goalLabel = (g: string | null) => (g === "lean" ? "Lean" : g === "build" ? "Build" : "–");
 
 export default async function ClientNutritionPage({ params }: { params: Promise<{ id: string }> }) {
@@ -27,8 +33,8 @@ export default async function ClientNutritionPage({ params }: { params: Promise<
   const actor = await requirePageActor("owner", "operations", "nutritionist");
   const ctx = await serviceCtx(actor);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  let d;
-  try { d = await clientNutrition(ctx, id); } catch (e) { if (e instanceof ServiceError) notFound(); throw e; }
+  let d, forms;
+  try { [d, forms] = await Promise.all([clientNutrition(ctx, id), formsForClient(ctx, id)]); } catch (e) { if (e instanceof ServiceError) notFound(); throw e; }
   const c = d.client;
   const cur = d.current?.p ?? null;
   const sug = d.suggestion;
@@ -38,13 +44,6 @@ export default async function ClientNutritionPage({ params }: { params: Promise<
     ["Sex", c.sex === "male" ? "Male" : c.sex === "female" ? "Female" : "–"], ["Age", c.age ? `${c.age}` : "–"], ["Weight", c.weightG ? `${(c.weightG / 1000).toFixed(1)} kg` : "–"],
     ["Height", c.heightCm ? `${c.heightCm} cm` : "–"], ["Activity", c.activity ? ACTIVITY[c.activity] : "–"], ["Goal", goalLabel(c.goal)],
     ["Allergies", c.allergies.join(", ") || "None"], ["Dislikes", c.dislikes.join(", ") || "None"],
-  ];
-  const compare = [
-    { label: "Size", s: sug ? sug.size : "–", v: cur ? cur.size : "–" },
-    { label: "Calories", s: sug ? `${sug.sizeKcal} kcal` : "–", v: cur ? `${cur.kcalTarget} kcal` : "–" },
-    { label: "Protein", s: sug ? `${sug.proteinG} g` : "–", v: cur ? `${cur.proteinG} g` : "–" },
-    { label: "Carbs", s: sug ? `${sug.carbG} g` : "–", v: cur ? `${cur.carbG} g` : "–" },
-    { label: "Fat", s: sug ? `${sug.fatG} g` : "–", v: cur ? `${cur.fatG} g` : "–" },
   ];
   const defaults = cur
     ? { size: cur.size, goal: cur.goal, kcalTarget: cur.kcalTarget, proteinG: cur.proteinG, carbG: cur.carbG, fatG: cur.fatG, note: "" }
@@ -61,38 +60,15 @@ export default async function ClientNutritionPage({ params }: { params: Promise<
         </>}
         actions={<Link href={`/staff/clients/${c.id}`} className="inline-flex min-h-11 items-center rounded-md border px-3 text-sm font-medium hover:bg-muted">Full client record</Link>} />
 
-      <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
-        <Card>
-          <CardHeader><CardTitle>{S.stats}</CardTitle></CardHeader>
-          <CardContent>
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-              {statRows.map(([k, v]) => (<div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="font-medium">{v}</dd></div>))}
-            </dl>
-            {sug ? <p className="mt-3 text-sm text-muted-foreground">BMR {sug.bmr} · TDEE {sug.tdee} · goal-adjusted {sug.targetKcal} kcal → nearest size {sug.size} ({sug.sizeKcal} kcal)</p> : <p className="mt-3 text-sm text-warning">{S.noStats}</p>}
-          </CardContent>
-        </Card>
-        <Card data-tour="client-nutrition-targets">
-          <CardHeader><CardTitle>{S.suggestedVsSet}</CardTitle></CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader><TableRow><TableHead /><TableHead>{S.suggested}</TableHead><TableHead>{S.set}</TableHead></TableRow></TableHeader>
-              <TableBody>
-                {compare.map((r) => (
-                  <TableRow key={r.label}>
-                    <TableCell className="font-medium">{r.label}</TableCell>
-                    <TableCell className="tabular-nums">{r.s}</TableCell>
-                    <TableCell className={`tabular-nums font-semibold ${cur && r.s !== r.v ? "text-warning" : ""}`}>{r.v}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-            {cur ? <p className="mt-2 text-xs text-muted-foreground">Set by {d.current?.setByName ?? "the calculator"} on {formatAddisDateTime(cur.setAt)}</p> : <p className="mt-2 text-sm text-muted-foreground">No targets set yet.</p>}
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader><CardTitle>{S.setForm}</CardTitle></CardHeader>
+      <Card data-tour="client-nutrition-targets">
+        <CardHeader>
+          <CardTitle>Calories and size</CardTitle>
+          {cur ? (
+            <p className="text-base">Now: <span className="font-semibold">{SIZE_NAME[cur.size]} · {cur.goal === "lean" ? "Lean" : "Build"} · {cur.kcalTarget} kcal</span>
+              <span className="text-sm text-muted-foreground"> (set by {d.current?.setByName ?? "the app"}, {formatDate(addisDate(cur.setAt))})</span></p>
+          ) : <p className="text-base font-medium text-warning">No size yet. Pick one below.</p>}
+          {cur?.provisional ? <p className="text-sm font-medium text-warning">The app picked this when they signed up. Check it and press Save to confirm.</p> : null}
+        </CardHeader>
         <CardContent>
           {!d.canWrite ? <p className="text-sm text-muted-foreground">{S.readOnly}</p>
             : !defaults ? <p className="text-sm text-warning">{S.noStats}</p>
@@ -100,6 +76,40 @@ export default async function ClientNutritionPage({ params }: { params: Promise<
                 suggestion={sug && c.goal ? { size: sug.size, goal: c.goal, kcal: sug.sizeKcal, proteinG: sug.proteinG, carbG: sug.carbG, fatG: sug.fatG } : null} />}
         </CardContent>
       </Card>
+
+      <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
+        <Card>
+          <CardHeader><CardTitle>{S.stats}</CardTitle></CardHeader>
+          <CardContent>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+              {statRows.map(([k, v]) => (<div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="font-medium">{v}</dd></div>))}
+            </dl>
+            {sug ? (
+              <details className="mt-3 text-sm text-muted-foreground">
+                <summary className="cursor-pointer">How the app picked the size</summary>
+                <p className="mt-1">Burns about {sug.tdee} kcal a day. For their goal that is {sug.targetKcal} kcal, and the closest size is {SIZE_NAME[sug.size]} ({sug.sizeKcal} kcal).</p>
+              </details>
+            ) : <p className="mt-3 text-sm text-warning">{S.noStats}</p>}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle>Weekly check-in</CardTitle></CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            <p>{c.checkInWeekday ? `The form goes out every ${WEEKDAY[c.checkInWeekday]} at 9:00.` : "No check-in day set, so no form goes out by itself. Set one on the intake step."}</p>
+            {forms.length ? (
+              <ul className="divide-y">
+                {forms.map((f) => (
+                  <li key={f.id} className="flex items-center justify-between gap-2 py-2">
+                    <span>{formatDate(addisDate(f.sentAt))} · {FORM_STATE[f.state]}</span>
+                    {f.state === "to_review" || f.state === "done" ? <Link className="font-medium underline" href={`/staff/nutrition/checkins/${f.id}`}>Open</Link> : null}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {can(actor, "checkinForms.send") && c.status !== "ended" ? <SendCheckinButton clientId={c.id} variant="outline" label="Send a check-in now" /> : null}
+          </CardContent>
+        </Card>
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         <Card>
