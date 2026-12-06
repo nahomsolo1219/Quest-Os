@@ -57,4 +57,19 @@ describe("fasting menu", () => {
       expect(rule.active).toBe(false);
     });
   });
+
+  it("rewrites an untouched draft with an earlier name, but never an edited one", async () => {
+    await inRollback(db, async (tx) => {
+      await ensureFastingMenu(tx);
+      const [lunch] = await tx.select().from(s.meals).where(eq(s.meals.code, "FG-lunch"));
+      await tx.update(s.meals).set({ name: "Tofu tibs with rice", updatedAt: lunch.createdAt }).where(eq(s.meals.id, lunch.id));
+      const [dinner] = await tx.select().from(s.meals).where(eq(s.meals.code, "FG-dinner"));
+      await tx.update(s.meals).set({ name: "Tofu bolognese pasta", updatedAt: new Date(dinner.createdAt.getTime() + 60_000) }).where(eq(s.meals.id, dinner.id));
+      const added = await ensureFastingMenu(tx);
+      expect(added).toContain("revised FG-lunch");
+      expect(added).not.toContain("revised FG-dinner");
+      const [l2] = await tx.select().from(s.meals).where(eq(s.meals.id, lunch.id));
+      expect(l2.name).toBe("Garlic-ginger tofu stir-fry with rice");
+    });
+  });
 });
