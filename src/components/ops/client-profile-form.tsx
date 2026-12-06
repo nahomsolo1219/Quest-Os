@@ -29,13 +29,14 @@ const schema = z.object({
   activity: z.string(),
   goal: z.string(),
   checkInWeekday: z.string(),
+  fasting: z.string(),
 });
 type Values = z.infer<typeof schema>;
 
 export type ProfileDefaults = {
   firstName: string; lastName: string; address: string | null; areaId: string | null; landmark: string | null;
   allergies: string[]; dislikes: string[]; sex: string | null; age: number | null; weightG: number | null; heightCm: number | null;
-  activity: string | null; goal: string | null; checkInWeekday: number | null;
+  activity: string | null; goal: string | null; checkInWeekday: number | null; fasting: string;
 };
 
 const splitList = (v: string) => v.split(",").map((x) => x.trim()).filter(Boolean);
@@ -50,6 +51,7 @@ export function toUpdateFields(v: Values) {
     weightG: v.weightKg ? Math.round(Number(v.weightKg) * 1000) : null, heightCm: v.heightCm ? Math.round(Number(v.heightCm)) : null,
     activity: orNull<"sedentary" | "light" | "moderate" | "very_active" | "athlete">(v.activity), goal: orNull<"lean" | "build">(v.goal),
     checkInWeekday: v.checkInWeekday ? Number(v.checkInWeekday) : null,
+    fasting: (v.fasting || "none") as "none" | "no_fish" | "with_fish",
   };
 }
 
@@ -81,6 +83,7 @@ export function ClientProfileForm({ clientId, defaults, areas, mode = "full", su
       allergies: defaults.allergies.join(", "), dislikes: defaults.dislikes.join(", "), sex: defaults.sex ?? "", age: defaults.age?.toString() ?? "",
       weightKg: defaults.weightG ? String(defaults.weightG / 1000) : "", heightCm: defaults.heightCm?.toString() ?? "",
       activity: defaults.activity ?? "", goal: defaults.goal ?? "", checkInWeekday: defaults.checkInWeekday?.toString() ?? "",
+      fasting: defaults.fasting || "none",
     },
   });
   const err = form.formState.errors;
@@ -113,6 +116,15 @@ export function ClientProfileForm({ clientId, defaults, areas, mode = "full", su
       <div className="grid gap-4 sm:grid-cols-2">
         {field("allergies", S.allergies, { placeholder: S.listHint })}
         {field("dislikes", S.dislikes, { placeholder: S.listHint })}
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label htmlFor="pf-fasting">Fasting on Wednesdays and Fridays</Label>
+          <select id="pf-fasting" className="h-11 w-full rounded-md border bg-card px-3 text-sm" {...form.register("fasting")}>
+            <option value="none">Doesn&apos;t fast</option>
+            <option value="no_fish">Fasts, no fish (no animal products)</option>
+            <option value="with_fish">Fasts, eats fish</option>
+          </select>
+          <p className="text-xs text-muted-foreground">Fasting clients get the fasting menu on those days. Starts from the next week that locks.</p>
+        </div>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         {field("address", S.address)}

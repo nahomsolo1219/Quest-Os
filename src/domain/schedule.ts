@@ -1,10 +1,16 @@
 // Rotation, service days, the weekly cutoff, quick start and drops (PLAN section 7, DECISIONS D015-D018).
 import type { ScheduleSettings } from "./settings";
 import { addDays, addisDate, addisInstant, isoWeekday, weekStartOf } from "./time";
-import type { DateStr, DeliveryOption, MenuCode } from "./types";
+import type { DateStr, DeliveryOption, MenuCode, FastingPref } from "./types";
 
 export function menuForDate(date: DateStr, s: ScheduleSettings): MenuCode {
   return s.rotation[isoWeekday(date)];
+}
+
+/** The menu a client eats on a date: menu F on fasting weekdays for fasting clients, else the rotation (D710). */
+export function menuForClient(date: DateStr, fasting: FastingPref | undefined, s: ScheduleSettings): MenuCode {
+  if (fasting && fasting !== "none" && (s.fastingWeekdays ?? []).includes(isoWeekday(date))) return "F";
+  return menuForDate(date, s);
 }
 
 export function isServiceDay(date: DateStr, s: ScheduleSettings): boolean {

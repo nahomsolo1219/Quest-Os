@@ -20,7 +20,7 @@ export async function recomputePortionsRaw(db: DbOrTx, actorUserId: string | nul
 
   const days = [
     ...MENU_CODES.map((menu) => ({ menu, meals: data.mealList.filter((m) => m.menu === menu) })),
-  ];
+  ].filter((d) => d.meals.length > 0); // a menu with no meals yet (the fasting menu being built) has nothing to size
   // Replacement meals (savory snack) are scaled with menu A's factors so they follow the profile.
   const extras = data.mealList.filter((m) => m.menu === null);
 

@@ -5,7 +5,7 @@ import { runAction } from "@/server/actions";
 import { formatBirr } from "@/domain/money";
 import { formatDate } from "@/domain/time";
 import { normalizeEthiopianPhone } from "@/domain/phone";
-import { ACTIVITIES, BILLING_PERIODS, DELIVERY_OPTIONS, GOALS, LEAD_SOURCES, SEXES } from "@/domain/types";
+import { ACTIVITIES, BILLING_PERIODS, DELIVERY_OPTIONS, FASTING_PREFS, GOALS, LEAD_SOURCES, SEXES } from "@/domain/types";
 import {
   createClientAccount, createLead, ensureProvisionalProfile, removeLead, resetClientPassword, updateClient,
 } from "@/server/services/clients";
@@ -47,6 +47,7 @@ const updateSchema = z.object({
     activity: z.enum(ACTIVITIES).nullable().optional(),
     goal: z.enum(GOALS).nullable().optional(),
     checkInWeekday: nullableInt(1, 7, "Choose a check-in day."),
+    fasting: z.enum(FASTING_PREFS, "Choose a fasting option.").optional(),
   }),
 });
 export async function updateClientAction(input: z.input<typeof updateSchema>) {

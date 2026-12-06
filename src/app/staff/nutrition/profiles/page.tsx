@@ -13,7 +13,7 @@ import { S } from "../strings";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Profile table" };
 
-const MENU_DAYS: Record<MenuCode, string> = { A: "Mon & Fri", B: "Tue & Sat", C: "Wed & Sun", D: "Thu" };
+const MENU_DAYS: Record<MenuCode, string> = { A: "Mon & Fri", B: "Tue & Sat", C: "Wed & Sun", D: "Thu", F: "Fasting days" };
 
 export default async function ProfilesPage({ searchParams }: { searchParams: Promise<{ menu?: string }> }) {
   const actor = await requirePageActor("owner", "operations", "nutritionist");

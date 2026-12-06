@@ -226,7 +226,7 @@ describe.each([
         "client_swaps", "checkins", "community_posts", "community_comments", "community_reports", "notifications", "nutrition_profiles"]) {
         expect(left[t], t).toBe(0);
       }
-      expect(left.meals).toBe(17);
+      expect(left.meals).toBe(21); // 17 reference meals + the 4-meal fasting menu the demo reset adds (D710)
       expect(left.ingredients).toBeGreaterThan(0);
       const priced = await tx.select({ n: count() }).from(s.ingredients).where(isNotNull(s.ingredients.costPerUnitBirr));
       expect(Number(priced[0].n)).toBe(0); // reference prices stay empty

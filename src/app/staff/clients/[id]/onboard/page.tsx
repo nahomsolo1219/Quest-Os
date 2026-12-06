@@ -50,7 +50,7 @@ export default async function OnboardPage({ params, searchParams }: { params: Pr
       <>
         <p className="mb-4 text-sm text-muted-foreground">{W.intakeIntro}</p>
         <IntakeStep clientId={c.id} areas={areas} defaults={{ firstName: c.firstName, lastName: c.lastName, address: c.address, areaId: c.areaId, landmark: c.landmark,
-          allergies: c.allergies, dislikes: c.dislikes, sex: c.sex, age: c.age, weightG: c.weightG, heightCm: c.heightCm, activity: c.activity, goal: c.goal, checkInWeekday: c.checkInWeekday }} />
+          allergies: c.allergies, dislikes: c.dislikes, sex: c.sex, age: c.age, weightG: c.weightG, heightCm: c.heightCm, activity: c.activity, goal: c.goal, checkInWeekday: c.checkInWeekday, fasting: c.fasting }} />
       </>
     );
   } else if (step === "nutrition") {

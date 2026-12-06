@@ -103,7 +103,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
               <CardHeader><CardTitle>{S.tabs.profile}</CardTitle></CardHeader>
               <CardContent>
                 {canWrite || can(actor, "clients.writeBodyStats") ? (
-                  <ClientProfileForm clientId={c.id} areas={areas} defaults={{ firstName: c.firstName, lastName: c.lastName, address: c.address, areaId: c.areaId, landmark: c.landmark, allergies: c.allergies, dislikes: c.dislikes, sex: c.sex, age: c.age, weightG: c.weightG, heightCm: c.heightCm, activity: c.activity, goal: c.goal, checkInWeekday: c.checkInWeekday }} />
+                  <ClientProfileForm clientId={c.id} areas={areas} defaults={{ firstName: c.firstName, lastName: c.lastName, address: c.address, areaId: c.areaId, landmark: c.landmark, allergies: c.allergies, dislikes: c.dislikes, sex: c.sex, age: c.age, weightG: c.weightG, heightCm: c.heightCm, activity: c.activity, goal: c.goal, checkInWeekday: c.checkInWeekday, fasting: c.fasting }} />
                 ) : null}
               </CardContent>
             </Card>
