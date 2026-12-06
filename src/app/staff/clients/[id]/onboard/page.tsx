@@ -10,6 +10,7 @@ import { InvoiceBadge, ToneBadge } from "@/components/ops/badges";
 import { INVOICE_KIND_LABEL } from "@/components/ops/labels";
 import { cn } from "@/lib/utils";
 import { requirePageActor, serviceCtx } from "@/server/session";
+import { can } from "@/server/authz";
 import { getClientDetail, listAreas } from "@/server/services/clients";
 import { planOptions } from "@/server/services/ops";
 import { ServiceError } from "@/server/services/context";
@@ -25,7 +26,9 @@ const STEPS = ["intake", "nutrition", "plan", "swaps", "invoice"] as const;
 type Step = (typeof STEPS)[number];
 
 export default async function OnboardPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ step?: string }> }) {
-  const actor = await requirePageActor("owner", "operations");
+  const actor = await requirePageActor("owner", "operations", "nutritionist");
+  // the nutritionist does intake and size; operations sets up the plan, price and invoice (D715)
+  const opsOnly = <p className="rounded-lg border bg-muted/40 p-3 text-sm">Operations sets up the plan, the price and the first invoice. Message them when the client is ready.</p>;
   const { id } = await params;
   const { step: raw } = await searchParams;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
@@ -79,7 +82,9 @@ export default async function OnboardPage({ params, searchParams }: { params: Pr
       </div>
     );
   } else if (step === "plan") {
-    if (d.subscription) {
+    if (!can(actor, "subscriptions.write") && !d.subscription) {
+      body = opsOnly;
+    } else if (d.subscription) {
       body = (
         <div className="space-y-3">
           <p className="text-sm">{W.hasPlan} {d.package?.name} from {formatDate(d.subscription.startDate, "long")}.</p>
@@ -110,6 +115,8 @@ export default async function OnboardPage({ params, searchParams }: { params: Pr
         </div>
       </div>
     );
+  } else if (!can(actor, "invoices.write")) {
+    body = firstInvoice ? <p className="text-sm">First invoice: {formatBirr(firstInvoice.amountBirr)}, due {formatAddisDateTime(firstInvoice.dueAt)}. Operations follows up on payment.</p> : opsOnly;
   } else {
     body = firstInvoice ? (
       <div className="space-y-4">

@@ -272,7 +272,7 @@ export async function updateClient(ctx: Ctx, clientId: string, fields: ClientUpd
   const keys = Object.keys(fields).filter((k) => (fields as Record<string, unknown>)[k] !== undefined) as (keyof ClientUpdate)[];
   if (keys.length === 0) throw new ServiceError("Nothing to save.");
   const onlyBody = keys.every((k) => BODY_FIELDS.has(k));
-  assertCan(ctx.actor, onlyBody ? "clients.writeBodyStats" : "clients.write");
+  assertCan(ctx.actor, onlyBody ? "clients.writeBodyStats" : "clients.intake");
   const [before] = await ctx.db.select().from(clients).where(eq(clients.id, clientId));
   if (!before) throw new ServiceError("Client not found.", "not_found");
   const next: ClientUpdate = { ...fields };
@@ -320,7 +320,7 @@ export async function updateClient(ctx: Ctx, clientId: string, fields: ClientUpd
  * (set_by null, provisional true); the nutritionist confirms or adjusts it later (quick start step 3, D302).
  */
 export async function ensureProvisionalProfile(ctx: Ctx, clientId: string) {
-  assertCan(ctx.actor, "clients.write");
+  assertCan(ctx.actor, "clients.intake");
   const [c] = await ctx.db.select().from(clients).where(eq(clients.id, clientId));
   if (!c) throw new ServiceError("Client not found.", "not_found");
   const [existing] = await ctx.db.select().from(nutritionProfiles).where(and(eq(nutritionProfiles.clientId, clientId), eq(nutritionProfiles.isCurrent, true)));
