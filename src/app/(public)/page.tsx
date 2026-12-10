@@ -3,6 +3,8 @@ import path from "node:path";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Calculator, ClipboardCheck, Truck } from "lucide-react";
+import { ContactLinks } from "@/components/public/contact-links";
+import { WhatsAppBubble } from "@/components/public/whatsapp-bubble";
 import { Logo } from "@/components/shell/logo";
 import { PublicHeader } from "@/components/public/public-header";
 import { BrandRings } from "@/components/public/brand-rings";
@@ -116,7 +118,9 @@ export default async function Home() {
           <Logo variant="horizontal" height={24} />
           <p className="text-sm text-muted-foreground">{S.footer}</p>
         </div>
+        <div className="mx-auto w-full max-w-5xl px-4 pb-24 text-primary"><ContactLinks /></div>
       </footer>
+      <WhatsAppBubble />
     </main>
   );
 }
