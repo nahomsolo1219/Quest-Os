@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Logo } from "@/components/shell/logo";
+import { ContactLinks } from "@/components/public/contact-links";
+import { WhatsAppBubble } from "@/components/public/whatsapp-bubble";
 import { Experience } from "./experience";
 import styles from "./experience.module.css";
 
@@ -47,8 +49,12 @@ export default async function ComingSoon({ searchParams }: { searchParams: Promi
         </div>
       </div>
       <footer className="relative border-t border-[#11301A]/15">
-        <p className="mx-auto max-w-6xl px-4 py-6 text-sm text-[#2E3830]/70 sm:px-8">Quest Meals, Addis Ababa</p>
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 pb-24 text-[#11301A] sm:flex-row sm:items-center sm:justify-between sm:px-8">
+          <p className="text-sm text-[#2E3830]/70">Quest Meals, Addis Ababa</p>
+          <ContactLinks />
+        </div>
       </footer>
+      <WhatsAppBubble />
     </main>
   );
 }

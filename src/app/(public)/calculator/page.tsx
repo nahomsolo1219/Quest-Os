@@ -1,3 +1,4 @@
+import { WhatsAppBubble } from "@/components/public/whatsapp-bubble";
 import { PublicHeader } from "@/components/public/public-header";
 import { db } from "@db/client";
 import { publicCalculatorSettings } from "@/server/services/settings";
@@ -16,6 +17,7 @@ export default async function CalculatorPage() {
       <h1 className="mt-4 text-3xl font-bold tracking-tight text-primary">{S.title}</h1>
       <p className="mt-2 text-muted-foreground">{S.intro}</p>
       <CalculatorForm nutrition={settings.nutrition} />
+      <WhatsAppBubble />
     </main>
     </div>
   );

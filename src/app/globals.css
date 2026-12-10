@@ -207,3 +207,10 @@
   .label-sheet { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; }
   .label-sheet > * { border: 1px dashed #999; height: 37mm; overflow: hidden; break-inside: avoid; padding: 2mm; }
 }
+
+/* WhatsApp bubble (D718): pops up once, the button gives one gentle nudge */
+@keyframes qm-wa-pop { from { opacity: 0; transform: translateY(8px) scale(.92); } to { opacity: 1; transform: none; } }
+@keyframes qm-wa-nudge { 0%, 100% { transform: none; } 30% { transform: rotate(-12deg) scale(1.08); } 60% { transform: rotate(10deg) scale(1.08); } }
+.qm-wa-pop { animation: qm-wa-pop .35s cubic-bezier(.2,.9,.3,1.2) both; transform-origin: bottom right; }
+.qm-wa-btn { animation: qm-wa-nudge .7s ease-in-out 2.6s 2; }
+@media (prefers-reduced-motion: reduce) { .qm-wa-pop, .qm-wa-btn { animation: none; } }
