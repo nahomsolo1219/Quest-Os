@@ -1,5 +1,6 @@
 // Operations screens: today's queues, weekly order review (preview before the lock, rows after), quick-start
 // queue, "lock now", onboarding quotes and cash at the counter. Reuses the lead's loaders and the domain lock.
+import { profileLabel } from "@/domain/format";
 import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { clientSwaps, clients, deliveryDrops, invoices, jobRuns, nutritionProfiles, orderDays, packages, pauses, payments, subscriptions, weeklyOrders } from "@db/schema";
 import type { Db } from "@db/client";
@@ -309,7 +310,8 @@ export async function onboardingQuote(ctx: Ctx, input: { clientId: string; packa
     fasting: plan.fasting,
   }, today);
   if (!q.ok) return { ok: false as const, missing: q.missing };
-  return { ok: true as const, priceDayBirr: q.priceDayBirr, priceMonth: q.priceMonth, planPrice: q.planPrice };
+  // no costs or margins leave this function: the nutritionist quotes clients from it (D719)
+  return { ok: true as const, priceDayBirr: q.priceDayBirr, priceMonth: q.priceMonth, planPrice: q.planPrice, sizeLabel: profileLabel(profileOf(np.size, np.goal)) };
 }
 
 /** Cash paid at the counter: submit (method cash, no receipt) and confirm in one step. */
