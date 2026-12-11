@@ -29,8 +29,8 @@ type Step = (typeof STEPS)[number];
 
 export default async function OnboardPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ step?: string }> }) {
   const actor = await requirePageActor("owner", "operations", "nutritionist");
-  // the nutritionist does intake and size; operations sets up the plan, price and invoice (D715)
-  const opsOnly = <p className="rounded-lg border bg-muted/40 p-3 text-sm">Operations sets up the plan, the price and the first invoice. Message them when the client is ready.</p>;
+  // the nutritionist does intake, size and the price quote; operations sets up the plan and invoice (D715, D719)
+  const opsOnly = <p className="rounded-lg border bg-muted/40 p-3 text-sm">Operations sets up the plan and the first invoice. Message them when the client is ready.</p>;
   const { id } = await params;
   const { step: raw } = await searchParams;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
@@ -101,9 +101,7 @@ export default async function OnboardPage({ params, searchParams }: { params: Pr
       </div>
     );
   } else if (step === "plan") {
-    if (!can(actor, "subscriptions.write") && !d.subscription) {
-      body = opsOnly;
-    } else if (d.subscription) {
+    if (d.subscription) {
       body = (
         <div className="space-y-3">
           <p className="text-sm">{W.hasPlan} {d.package?.name} from {formatDate(d.subscription.startDate, "long")}.</p>
@@ -114,10 +112,12 @@ export default async function OnboardPage({ params, searchParams }: { params: Pr
       body = <p className="text-sm font-medium text-danger">Set the calorie target and size on the nutrition step first. <Link className="underline" href={href("nutrition")}>Go to nutrition</Link></p>;
     } else {
       const pkgs = await planOptions(ctx);
+      const canCreate = can(actor, "subscriptions.write");
       body = (
         <>
-          <p className="mb-4 text-sm text-muted-foreground">{W.planIntro}</p>
-          <PlanStep clientId={c.id} packages={pkgs} />
+          <p className="mb-4 text-sm text-muted-foreground">{canCreate ? W.planIntro
+            : "Pick the plan and delivery, press Show price, then send the quote on WhatsApp. Operations sets up the plan and the first invoice once the client says yes."}</p>
+          <PlanStep clientId={c.id} packages={pkgs} canCreate={canCreate} client={{ firstName: c.firstName, phone: c.phone }} />
         </>
       );
     }

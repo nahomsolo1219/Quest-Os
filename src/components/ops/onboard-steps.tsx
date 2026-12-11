@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Stat } from "@/components/shell/stat";
@@ -30,9 +31,15 @@ export function ProvisionalButton({ clientId }: { clientId: string }) {
 }
 
 type Pkg = { id: string; name: string; swapLimit: number; coaching: string; deliveryOptions: string[] };
-type Quote = { ok: true; priceDayBirr: number; priceMonth: number; planPrice: number; vatRate?: number } | { ok: false; missing: string[] };
+type Quote = { ok: true; priceDayBirr: number; priceMonth: number; planPrice: number; vatRate?: number; sizeLabel?: string } | { ok: false; missing: string[] };
 
-export function PlanStep({ clientId, packages }: { clientId: string; packages: Pkg[] }) {
+/**
+ * Plan step. Owner and operations create the plan and first invoice; the nutritionist (canCreate false) only quotes:
+ * she sees the client's price and sends it on WhatsApp. No costs or margins are shown to anyone here (D719).
+ */
+export function PlanStep({ clientId, packages, client, canCreate = true }: {
+  clientId: string; packages: Pkg[]; client?: { firstName: string; phone: string | null }; canCreate?: boolean;
+}) {
   const router = useRouter();
   const { run, pending } = useAction();
   const [packageId, setPackageId] = useState(packages[0]?.id ?? "");
@@ -110,12 +117,42 @@ export function PlanStep({ clientId, packages }: { clientId: string; packages: P
           onClick={() => run(() => quoteAction({ clientId, packageId, deliveryOption: deliveryOption as "daily", quickStart: start === "quick_start" }), { refresh: false, onDone: (q) => setQuote(q) })}>
           {W.getQuote}
         </Button>
-        <Button className="h-11" disabled={pending || !quote || !quote.ok}
-          onClick={() => run(() => createPlanAction({ clientId, packageId, deliveryOption: deliveryOption as "daily", billingPeriod, termMonths, start }),
-            { refresh: false, onDone: () => router.push(`/staff/clients/${clientId}/onboard?step=swaps`) })}>
-          {W.createPlan}
-        </Button>
+        {quote && quote.ok && client ? <QuoteShare client={client} text={quoteMessage(client.firstName, pkg?.name ?? "", quote, DELIVERY_LABEL[deliveryOption] ?? deliveryOption)} /> : null}
+        {canCreate ? (
+          <Button className="h-11" disabled={pending || !quote || !quote.ok}
+            onClick={() => run(() => createPlanAction({ clientId, packageId, deliveryOption: deliveryOption as "daily", billingPeriod, termMonths, start }),
+              { refresh: false, onDone: () => router.push(`/staff/clients/${clientId}/onboard?step=swaps`) })}>
+            {W.createPlan}
+          </Button>
+        ) : null}
       </div>
     </div>
+  );
+}
+
+const birr = (n: number) => `${n.toLocaleString("en-US")} ብር`;
+
+/** The quote as a WhatsApp message, in Amharic with the plan names in English (D719). */
+function quoteMessage(firstName: string, packageName: string, q: Extract<Quote, { ok: true }>, delivery: string): string {
+  return [
+    `ሰላም ${firstName}፣ የQuest Meals ዋጋዎ ይኸው:`,
+    "",
+    `Plan: ${packageName}${q.sizeLabel ? ` · ${q.sizeLabel}` : ""}`,
+    `Delivery: ${delivery}`,
+    `በቀን: ${birr(q.priceDayBirr)}`,
+    `በወር (ሁሉንም ጨምሮ): ${birr(q.planPrice)}`,
+    "",
+    "ዋጋው ቫትን ያካትታል። ለመጀመር ዝግጁ ሲሆኑ ይንገሩኝ! 🙂",
+  ].join("\n");
+}
+
+function QuoteShare({ client, text }: { client: { firstName: string; phone: string | null }; text: string }) {
+  const digits = client.phone?.replace(/\D/g, "");
+  const href = digits ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}` : null;
+  return (
+    <>
+      {href ? <Button asChild className="h-11"><a href={href} target="_blank" rel="noreferrer">Send quote on WhatsApp</a></Button> : null}
+      <Button type="button" variant="outline" className="h-11" onClick={() => navigator.clipboard.writeText(text).then(() => toast.success("Quote copied."))}>Copy quote</Button>
+    </>
   );
 }
