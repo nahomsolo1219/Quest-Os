@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Stat } from "@/components/shell/stat";
 import { formatBirr } from "@/domain/money";
-import { createPlanAction, provisionalProfileAction, quoteAction } from "@/app/staff/clients/actions";
+import { createPlanAction, provisionalProfileAction, quoteAction, recordQuoteAction } from "@/app/staff/clients/actions";
 import { W } from "@/app/staff/clients/strings";
 import { ClientProfileForm, type ProfileDefaults } from "./client-profile-form";
 import { DELIVERY_LABEL } from "./labels";
@@ -37,17 +37,20 @@ type Quote = { ok: true; priceDayBirr: number; priceMonth: number; planPrice: nu
  * Plan step. Owner and operations create the plan and first invoice; the nutritionist (canCreate false) only quotes:
  * she sees the client's price and sends it on WhatsApp. No costs or margins are shown to anyone here (D719).
  */
-export function PlanStep({ clientId, packages, client, canCreate = true }: {
+export function PlanStep({ clientId, packages, client, canCreate = true, lastQuote }: {
   clientId: string; packages: Pkg[]; client?: { firstName: string; phone: string | null }; canCreate?: boolean;
+  /** the latest quote sent to this client (D722): the form starts on what was offered */
+  lastQuote?: { packageId: string; deliveryOption: string; termMonths: number; quickStart: boolean } | null;
 }) {
   const router = useRouter();
   const { run, pending } = useAction();
-  const [packageId, setPackageId] = useState(packages[0]?.id ?? "");
+  const quoted = lastQuote && packages.some((p) => p.id === lastQuote.packageId) ? lastQuote : null;
+  const [packageId, setPackageId] = useState(quoted?.packageId ?? packages[0]?.id ?? "");
   const pkg = packages.find((p) => p.id === packageId);
-  const [deliveryOption, setDelivery] = useState(pkg?.deliveryOptions[0] ?? "");
+  const [deliveryOption, setDelivery] = useState(quoted && pkg?.deliveryOptions.includes(quoted.deliveryOption) ? quoted.deliveryOption : pkg?.deliveryOptions[0] ?? "");
   const [billingPeriod, setBilling] = useState<"weekly" | "monthly">("weekly");
-  const [termMonths, setTerm] = useState(1);
-  const [start, setStart] = useState<"quick_start" | "next_week">("next_week");
+  const [termMonths, setTerm] = useState(quoted?.termMonths ?? 1);
+  const [start, setStart] = useState<"quick_start" | "next_week">(quoted?.quickStart ? "quick_start" : "next_week");
   const [quote, setQuote] = useState<Quote | null>(null);
   const options = pkg?.deliveryOptions ?? [];
   const reset = () => setQuote(null);
@@ -118,7 +121,8 @@ export function PlanStep({ clientId, packages, client, canCreate = true }: {
           {W.getQuote}
         </Button>
         {quote && quote.ok && client ? <QuoteShare client={client} text={quoteMessage(client.firstName, pkg?.name ?? "", quote, DELIVERY_LABEL[deliveryOption] ?? deliveryOption)}
-          pdfUrl={`/staff/clients/${clientId}/quote?package=${packageId}&delivery=${deliveryOption}&quick=${start === "quick_start" ? 1 : 0}&term=${termMonths}`} /> : null}
+          pdfUrl={`/staff/clients/${clientId}/quote?package=${packageId}&delivery=${deliveryOption}&quick=${start === "quick_start" ? 1 : 0}&term=${termMonths}`}
+          onSent={(via) => { void recordQuoteAction({ clientId, packageId, deliveryOption: deliveryOption as "daily", quickStart: start === "quick_start", termMonths, via }); }} /> : null}
         {canCreate ? (
           <Button className="h-11" disabled={pending || !quote || !quote.ok}
             onClick={() => run(() => createPlanAction({ clientId, packageId, deliveryOption: deliveryOption as "daily", billingPeriod, termMonths, start }),
@@ -147,31 +151,40 @@ function quoteMessage(firstName: string, packageName: string, q: Extract<Quote, 
   ].join("\n");
 }
 
-/** Send the quote: WhatsApp text, the branded PDF (share straight to WhatsApp on a phone, or download), or copy (D719, D720). */
-function QuoteShare({ client, text, pdfUrl }: { client: { firstName: string; phone: string | null }; text: string; pdfUrl: string }) {
+/** Send the quote: WhatsApp text, the branded PDF in English or Amharic (share straight to WhatsApp on a phone, or download), or copy (D719–D722). */
+function QuoteShare({ client, text, pdfUrl, onSent }: {
+  client: { firstName: string; phone: string | null }; text: string; pdfUrl: string; onSent: (via: "whatsapp" | "pdf" | "copy") => void;
+}) {
   const digits = client.phone?.replace(/\D/g, "");
   const href = digits ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}` : null;
   const [sharing, setSharing] = useState(false);
+  const [lang, setLang] = useState<"en" | "am">("en");
+  const url = `${pdfUrl}&lang=${lang}`;
   const canShareFiles = typeof navigator !== "undefined" && "canShare" in navigator;
   async function sharePdf() {
     setSharing(true);
     try {
-      const res = await fetch(pdfUrl);
+      const res = await fetch(url);
       if (!res.ok) throw new Error(await res.text());
       const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "Quest-Meals-quote.pdf";
       const file = new File([await res.blob()], name, { type: "application/pdf" });
       if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: "Quest Meals quote" });
-      else window.open(pdfUrl, "_blank");
+      else window.open(url, "_blank");
+      onSent("pdf");
     } catch (e) {
       if ((e as Error).name !== "AbortError") toast.error((e as Error).message || "Could not make the PDF. Try again.");
     } finally { setSharing(false); }
   }
   return (
     <>
-      {href ? <Button asChild className="h-11"><a href={href} target="_blank" rel="noreferrer">Send quote on WhatsApp</a></Button> : null}
+      {href ? <Button asChild className="h-11"><a href={href} target="_blank" rel="noreferrer" onClick={() => onSent("whatsapp")}>Send quote on WhatsApp</a></Button> : null}
+      <select aria-label="PDF language" className="h-11 rounded-md border bg-card px-3 text-sm" value={lang} onChange={(e) => setLang(e.target.value as "en" | "am")}>
+        <option value="en">PDF in English</option>
+        <option value="am">PDF በአማርኛ</option>
+      </select>
       {canShareFiles ? <Button type="button" variant="outline" className="h-11" disabled={sharing} onClick={sharePdf}>{sharing ? "Making PDF…" : "Share PDF"}</Button> : null}
-      <Button asChild variant="outline" className="h-11"><a href={`${pdfUrl}&download=1`}>Download PDF</a></Button>
-      <Button type="button" variant="outline" className="h-11" onClick={() => navigator.clipboard.writeText(text).then(() => toast.success("Quote copied."))}>Copy quote</Button>
+      <Button asChild variant="outline" className="h-11"><a href={`${url}&download=1`} onClick={() => onSent("pdf")}>Download PDF</a></Button>
+      <Button type="button" variant="outline" className="h-11" onClick={() => navigator.clipboard.writeText(text).then(() => { toast.success("Quote copied."); onSent("copy"); })}>Copy quote</Button>
     </>
   );
 }

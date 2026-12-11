@@ -10,6 +10,7 @@ import {
   createClientAccount, createLead, ensureProvisionalProfile, removeLead, resetClientPassword, updateClient,
 } from "@/server/services/clients";
 import { onboardingQuote, recordCashPayment } from "@/server/services/ops";
+import { recordQuote } from "@/server/services/quotes";
 import { applyDiscount, createSubscription, pausePlan, renewPlan, repricePlan } from "@/server/services/subscriptions";
 import { S, W } from "./strings";
 
@@ -106,6 +107,12 @@ export async function provisionalProfileAction(input: z.input<typeof clientOnly>
 const quoteSchema = z.object({ clientId: uuid, packageId: uuid, deliveryOption: z.enum(DELIVERY_OPTIONS), quickStart: z.boolean() });
 export async function quoteAction(input: z.input<typeof quoteSchema>) {
   return runAction(quoteSchema, input, (ctx, d) => onboardingQuote(ctx, d));
+}
+
+const recordQuoteSchema = quoteSchema.extend({ termMonths: z.number().int().min(1).max(12), via: z.enum(["whatsapp", "pdf", "copy"]) });
+/** Remember the quote that was just sent (D722), so operations sets up the same plan and we can follow up. */
+export async function recordQuoteAction(input: z.input<typeof recordQuoteSchema>) {
+  return runAction(recordQuoteSchema, input, (ctx, d) => recordQuote(ctx, d));
 }
 
 const planSchema = z.object({

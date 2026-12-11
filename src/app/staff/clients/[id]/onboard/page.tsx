@@ -7,7 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { IntakeStep, PlanStep, ProvisionalButton } from "@/components/ops/onboard-steps";
 import { CashPaymentForm } from "@/components/ops/plan-actions";
 import { InvoiceBadge, ToneBadge } from "@/components/ops/badges";
-import { INVOICE_KIND_LABEL } from "@/components/ops/labels";
+import { DELIVERY_LABEL, INVOICE_KIND_LABEL } from "@/components/ops/labels";
+import { quotesForClient } from "@/server/services/quotes";
 import { cn } from "@/lib/utils";
 import { requirePageActor, serviceCtx } from "@/server/session";
 import { can } from "@/server/authz";
@@ -19,7 +20,7 @@ import { ServiceError } from "@/server/services/context";
 import { formatBirr } from "@/domain/money";
 import { profileLabel } from "@/domain/format";
 import { profileOf } from "@/domain/nutrition";
-import { formatAddisDateTime, formatDate } from "@/domain/time";
+import { addisDate, formatAddisDateTime, formatDate } from "@/domain/time";
 import { W } from "../../strings";
 
 export const dynamic = "force-dynamic";
@@ -111,13 +112,22 @@ export default async function OnboardPage({ params, searchParams }: { params: Pr
     } else if (!d.nutrition) {
       body = <p className="text-sm font-medium text-danger">Set the calorie target and size on the nutrition step first. <Link className="underline" href={href("nutrition")}>Go to nutrition</Link></p>;
     } else {
-      const pkgs = await planOptions(ctx);
+      const [pkgs, sent] = await Promise.all([planOptions(ctx), quotesForClient(ctx, c.id)]);
       const canCreate = can(actor, "subscriptions.write");
+      const last = sent[0];
       body = (
         <>
           <p className="mb-4 text-sm text-muted-foreground">{canCreate ? W.planIntro
             : "Pick the plan and delivery, press Show price, then send the quote on WhatsApp. Operations sets up the plan and the first invoice once the client says yes."}</p>
-          <PlanStep clientId={c.id} packages={pkgs} canCreate={canCreate} client={{ firstName: c.firstName, phone: c.phone }} />
+          {last ? (
+            <p className="mb-4 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
+              <span className="font-semibold">Quote {last.ref} sent {formatDate(addisDate(last.sentAt), "long")}{last.sentByName ? ` by ${last.sentByName}` : ""}:</span>{" "}
+              {last.packageName}, {DELIVERY_LABEL[last.deliveryOption] ?? last.deliveryOption}, {last.termMonths} month{last.termMonths === 1 ? "" : "s"}, {formatBirr(last.planPriceBirr)}.
+              {canCreate ? " The form below starts on this offer." : ""}
+            </p>
+          ) : null}
+          <PlanStep clientId={c.id} packages={pkgs} canCreate={canCreate} client={{ firstName: c.firstName, phone: c.phone }}
+            lastQuote={last ? { packageId: last.packageId, deliveryOption: last.deliveryOption, termMonths: last.termMonths, quickStart: last.quickStart } : null} />
         </>
       );
     }

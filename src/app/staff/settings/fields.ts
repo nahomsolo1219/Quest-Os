@@ -73,3 +73,18 @@ export const SCHEDULE_FIELDS: FieldGroup[] = [
     { path: "shortShelfLifeDays", label: "Eat within (fish, injera)", kind: "int", unit: "days" },
   ] },
 ];
+
+export const PAYMENT_FIELDS: FieldGroup[] = [
+  { title: "Telebirr", help: "Shown on client quotes. Leave empty to hide.", fields: [
+    { path: "telebirrNumber", label: "Telebirr number", kind: "text" },
+    { path: "telebirrName", label: "Name on the Telebirr account", kind: "text" },
+  ] },
+  { title: "Bank transfer", fields: [
+    { path: "bankName", label: "Bank (e.g. CBE)", kind: "text" },
+    { path: "bankAccountNumber", label: "Account number", kind: "text" },
+    { path: "bankAccountName", label: "Name on the account", kind: "text" },
+  ] },
+  { title: "Note", fields: [
+    { path: "note", label: "Extra line under the payment details (optional)", kind: "text", help: "For example: Send your receipt on WhatsApp after paying." },
+  ] },
+];

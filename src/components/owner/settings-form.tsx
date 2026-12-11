@@ -9,7 +9,7 @@ import { SETTINGS_SCHEMAS, type SettingsKey } from "@/domain/settings";
 import { useAction } from "./use-action";
 import type { ActionResult } from "@/server/actions";
 
-export type FieldKind = "int" | "num" | "pct" | "time" | "bool" | "checks" | "select";
+export type FieldKind = "int" | "num" | "pct" | "time" | "bool" | "checks" | "select" | "text";
 export type FieldSpec = {
   path: string; label: string; kind: FieldKind; help?: string; unit?: string;
   options?: { value: string; label: string; disabled?: boolean }[]; numeric?: boolean;
@@ -103,8 +103,9 @@ export function SettingsForm({ settingsKey, value, groups, save, extraCheck, can
                 const id = `sf-${fk(f.path)}`;
                 const e = errors[fk(f.path)]?.message as string | undefined;
                 const wide = f.kind === "checks";
+                const half = f.kind === "text";
                 return (
-                  <div key={f.path} className={wide ? "col-span-2 space-y-1.5 md:col-span-3 xl:col-span-4" : "flex flex-col justify-end gap-1.5"}>
+                  <div key={f.path} className={wide ? "col-span-2 space-y-1.5 md:col-span-3 xl:col-span-4" : half ? "col-span-2 flex flex-col justify-end gap-1.5" : "flex flex-col justify-end gap-1.5"}>
                     {f.kind === "bool" ? (
                       <label htmlFor={id} className="flex min-h-11 items-center gap-3 text-sm font-medium">
                         <input id={id} type="checkbox" className="size-5 accent-primary" {...register(fk(f.path))} />{f.label}
@@ -128,8 +129,9 @@ export function SettingsForm({ settingsKey, value, groups, save, extraCheck, can
                             {f.options!.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                           </select>
                         ) : (
+                          f.kind === "text" ? <Input id={id} className="h-11" type="text" {...register(fk(f.path))} /> : (
                           <Input id={id} className="h-11" type={f.kind === "time" ? "time" : "number"} inputMode={f.kind === "int" ? "numeric" : "decimal"}
-                            step={f.kind === "int" ? 1 : "any"} {...register(fk(f.path))} />
+                            step={f.kind === "int" ? 1 : "any"} {...register(fk(f.path))} />)
                         )}
                       </>
                     )}
