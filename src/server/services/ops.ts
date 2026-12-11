@@ -314,6 +314,29 @@ export async function onboardingQuote(ctx: Ctx, input: { clientId: string; packa
   return { ok: true as const, priceDayBirr: q.priceDayBirr, priceMonth: q.priceMonth, planPrice: q.planPrice, sizeLabel: profileLabel(profileOf(np.size, np.goal)) };
 }
 
+/**
+ * Everything the client's quote PDF shows (D720): client, package, delivery, size and the prices clients pay.
+ * Never costs or margins. Valid for 7 days from today.
+ */
+export async function quoteDocument(ctx: Ctx, input: { clientId: string; packageId: string; deliveryOption: DeliveryOption; quickStart: boolean }) {
+  const q = await onboardingQuote(ctx, input);
+  if (!q.ok) throw new ServiceError("Some ingredient prices are missing, so there is no price yet. Ask the owner to enter them.");
+  const [c] = await ctx.db.select({ firstName: clients.firstName, lastName: clients.lastName }).from(clients).where(eq(clients.id, input.clientId));
+  const [pkg] = await ctx.db.select().from(packages).where(eq(packages.id, input.packageId));
+  const [np] = await ctx.db.select().from(nutritionProfiles).where(and(eq(nutritionProfiles.clientId, input.clientId), eq(nutritionProfiles.isCurrent, true)));
+  if (!c || !pkg || !np) throw new ServiceError("That client or package was not found.", "not_found");
+  const today = addisDate(ctx.now);
+  return {
+    client: { firstName: c.firstName, lastName: c.lastName },
+    pkg: { name: pkg.name, swapLimit: pkg.swapLimit, coaching: pkg.coaching },
+    deliveryOption: input.deliveryOption, quickStart: input.quickStart,
+    size: { label: q.sizeLabel, kcal: np.kcalTarget, proteinG: np.proteinG },
+    priceDayBirr: q.priceDayBirr, planPrice: q.planPrice,
+    issued: today, validUntil: addDays(today, 7),
+    ref: `Q-${today.replaceAll("-", "").slice(2)}-${input.clientId.slice(0, 4).toUpperCase()}`,
+  };
+}
+
 /** Cash paid at the counter: submit (method cash, no receipt) and confirm in one step. */
 export async function recordCashPayment(ctx: Ctx, input: { invoiceId: string; reference?: string }) {
   assertCan(ctx.actor, "payments.confirm");
