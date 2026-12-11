@@ -2,12 +2,13 @@
 // queue, "lock now", onboarding quotes and cash at the counter. Reuses the lead's loaders and the domain lock.
 import { profileLabel } from "@/domain/format";
 import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
-import { clientSwaps, clients, deliveryDrops, invoices, jobRuns, nutritionProfiles, orderDays, packages, pauses, payments, subscriptions, weeklyOrders } from "@db/schema";
+import { areas, clientSwaps, clients, deliveryDrops, invoices, jobRuns, nutritionProfiles, orderDays, packages, pauses, payments, subscriptions, weeklyOrders } from "@db/schema";
 import type { Db } from "@db/client";
 import { assertCan, can } from "@/server/authz";
 import { lockWeek } from "@/domain/orders";
 import { profileOf } from "@/domain/nutrition";
-import { nextLockableWeek, weekLockedAt, weeklyCutoff } from "@/domain/schedule";
+import { nextLockableWeek, quickStartPlan, weekLockedAt, weeklyCutoff } from "@/domain/schedule";
+import { subscriptionEndDate } from "@/domain/subscriptions";
 import { addDays, addisDate, weekStartOf } from "@/domain/time";
 import type { DateStr, DeliveryOption, OrderStatus } from "@/domain/types";
 import { runJob } from "@/server/jobs";
@@ -318,16 +319,23 @@ export async function onboardingQuote(ctx: Ctx, input: { clientId: string; packa
  * Everything the client's quote PDF shows (D720): client, package, delivery, size and the prices clients pay.
  * Never costs or margins. Valid for 7 days from today.
  */
-export async function quoteDocument(ctx: Ctx, input: { clientId: string; packageId: string; deliveryOption: DeliveryOption; quickStart: boolean }) {
+export async function quoteDocument(ctx: Ctx, input: { clientId: string; packageId: string; deliveryOption: DeliveryOption; quickStart: boolean; termMonths: number }) {
   const q = await onboardingQuote(ctx, input);
   if (!q.ok) throw new ServiceError("Some ingredient prices are missing, so there is no price yet. Ask the owner to enter them.");
-  const [c] = await ctx.db.select({ firstName: clients.firstName, lastName: clients.lastName }).from(clients).where(eq(clients.id, input.clientId));
+  const [c] = await ctx.db.select({ firstName: clients.firstName, lastName: clients.lastName, address: clients.address, landmark: clients.landmark, area: areas.name })
+    .from(clients).leftJoin(areas, eq(areas.id, clients.areaId)).where(eq(clients.id, input.clientId));
   const [pkg] = await ctx.db.select().from(packages).where(eq(packages.id, input.packageId));
   const [np] = await ctx.db.select().from(nutritionProfiles).where(and(eq(nutritionProfiles.clientId, input.clientId), eq(nutritionProfiles.isCurrent, true)));
   if (!c || !pkg || !np) throw new ServiceError("That client or package was not found.", "not_found");
   const today = addisDate(ctx.now);
+  const settings = await loadSettings(ctx.db);
+  // same start rule as createSubscription: quick start = next service day with room, otherwise Monday of the next lockable week
+  const qs = input.quickStart ? quickStartPlan(ctx.now, settings.schedule, await quickStartsTakenByDate(ctx.db, today)) : null;
+  const startDate = qs?.startDate ?? nextLockableWeek(ctx.now, settings.schedule);
   return {
-    client: { firstName: c.firstName, lastName: c.lastName },
+    client: { firstName: c.firstName, lastName: c.lastName, address: c.address, landmark: c.landmark, area: c.area },
+    dates: { start: startDate, end: subscriptionEndDate(startDate, input.termMonths), termMonths: input.termMonths, serviceDays: settings.schedule.serviceDays },
+    targets: { kcal: np.kcalTarget, proteinG: np.proteinG, carbG: np.carbG, fatG: np.fatG },
     pkg: { name: pkg.name, swapLimit: pkg.swapLimit, coaching: pkg.coaching },
     deliveryOption: input.deliveryOption, quickStart: input.quickStart,
     size: { label: q.sizeLabel, kcal: np.kcalTarget, proteinG: np.proteinG },
