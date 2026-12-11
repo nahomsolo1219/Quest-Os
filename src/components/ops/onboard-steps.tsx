@@ -117,7 +117,8 @@ export function PlanStep({ clientId, packages, client, canCreate = true }: {
           onClick={() => run(() => quoteAction({ clientId, packageId, deliveryOption: deliveryOption as "daily", quickStart: start === "quick_start" }), { refresh: false, onDone: (q) => setQuote(q) })}>
           {W.getQuote}
         </Button>
-        {quote && quote.ok && client ? <QuoteShare client={client} text={quoteMessage(client.firstName, pkg?.name ?? "", quote, DELIVERY_LABEL[deliveryOption] ?? deliveryOption)} /> : null}
+        {quote && quote.ok && client ? <QuoteShare client={client} text={quoteMessage(client.firstName, pkg?.name ?? "", quote, DELIVERY_LABEL[deliveryOption] ?? deliveryOption)}
+          pdfUrl={`/staff/clients/${clientId}/quote?package=${packageId}&delivery=${deliveryOption}&quick=${start === "quick_start" ? 1 : 0}`} /> : null}
         {canCreate ? (
           <Button className="h-11" disabled={pending || !quote || !quote.ok}
             onClick={() => run(() => createPlanAction({ clientId, packageId, deliveryOption: deliveryOption as "daily", billingPeriod, termMonths, start }),
@@ -146,12 +147,30 @@ function quoteMessage(firstName: string, packageName: string, q: Extract<Quote, 
   ].join("\n");
 }
 
-function QuoteShare({ client, text }: { client: { firstName: string; phone: string | null }; text: string }) {
+/** Send the quote: WhatsApp text, the branded PDF (share straight to WhatsApp on a phone, or download), or copy (D719, D720). */
+function QuoteShare({ client, text, pdfUrl }: { client: { firstName: string; phone: string | null }; text: string; pdfUrl: string }) {
   const digits = client.phone?.replace(/\D/g, "");
   const href = digits ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}` : null;
+  const [sharing, setSharing] = useState(false);
+  const canShareFiles = typeof navigator !== "undefined" && "canShare" in navigator;
+  async function sharePdf() {
+    setSharing(true);
+    try {
+      const res = await fetch(pdfUrl);
+      if (!res.ok) throw new Error(await res.text());
+      const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "Quest-Meals-quote.pdf";
+      const file = new File([await res.blob()], name, { type: "application/pdf" });
+      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: "Quest Meals quote" });
+      else window.open(pdfUrl, "_blank");
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") toast.error((e as Error).message || "Could not make the PDF. Try again.");
+    } finally { setSharing(false); }
+  }
   return (
     <>
       {href ? <Button asChild className="h-11"><a href={href} target="_blank" rel="noreferrer">Send quote on WhatsApp</a></Button> : null}
+      {canShareFiles ? <Button type="button" variant="outline" className="h-11" disabled={sharing} onClick={sharePdf}>{sharing ? "Making PDF…" : "Share PDF"}</Button> : null}
+      <Button asChild variant="outline" className="h-11"><a href={`${pdfUrl}&download=1`}>Download PDF</a></Button>
       <Button type="button" variant="outline" className="h-11" onClick={() => navigator.clipboard.writeText(text).then(() => toast.success("Quote copied."))}>Copy quote</Button>
     </>
   );
