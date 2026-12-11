@@ -162,7 +162,7 @@ describe("demo seed", () => {
       expect(await left(s.profilePortions)).toBe(partCount * 6);
       expect(await left(s.swapRules)).toBe(10);
       expect(await left(s.packages)).toBe(3);
-      expect(await left(s.settings)).toBe(4);
+      expect(await left(s.settings)).toBe(5); // incl. payment (D722)
       expect(await left(s.areas)).toBe(8);
     });
     // rolled back: demo data is still there for the other tests

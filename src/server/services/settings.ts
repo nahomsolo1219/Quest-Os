@@ -23,6 +23,7 @@ const WRITE_PERMISSION: Record<SettingsKey, Permission> = {
   nutrition: "settings.nutrition.write",
   schedule: "settings.write",
   community: "settings.write",
+  payment: "settings.write",
 };
 
 /** Validates and saves one settings group, with a change-log row (SET-02, PLN-03). */

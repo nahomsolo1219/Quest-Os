@@ -143,3 +143,33 @@ export const accountCredits = pgTable(
   },
   (t) => [index("account_credits_client_idx").on(t.clientId)],
 );
+
+/**
+ * Quotes sent to a client before they have a plan (D722): what was offered and at what price, so operations can set up
+ * exactly that plan and the nutritionist can follow up. One row per client, day and offer; sending again updates it.
+ */
+export const quotes = pgTable(
+  "quotes",
+  {
+    id: id(),
+    clientId: uuid("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+    ref: text("ref").notNull(),
+    issuedOn: date("issued_on", { mode: "string" }).notNull(),
+    packageId: uuid("package_id").notNull().references(() => packages.id),
+    deliveryOption: deliveryOptionEnum("delivery_option").notNull(),
+    quickStart: boolean("quick_start").notNull().default(false),
+    termMonths: integer("term_months").notNull().default(1),
+    priceDayBirr: integer("price_day_birr").notNull(),
+    planPriceBirr: integer("plan_price_birr").notNull(),
+    /** how it was last sent: whatsapp text, pdf, or copied */
+    via: text("via").notNull().default("whatsapp"),
+    sentBy: uuid("sent_by").references(() => user.id, { onDelete: "set null" }),
+    sentAt: tstz("sent_at").notNull().defaultNow(),
+    isDemo: isDemo(),
+    ...timestamps(),
+  },
+  (t) => [
+    unique("quotes_offer_uq").on(t.clientId, t.issuedOn, t.packageId, t.deliveryOption, t.termMonths, t.quickStart),
+    index("quotes_client_idx").on(t.clientId, t.sentAt),
+  ],
+);

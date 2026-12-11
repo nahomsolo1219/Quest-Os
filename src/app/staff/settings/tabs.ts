@@ -6,6 +6,7 @@ export const SETTINGS_TABS: { href: string; label: string; permission: Permissio
   { href: "/staff/settings/pricing", label: S.tabs.pricing, permission: "pricing.write" },
   { href: "/staff/settings/nutrition", label: S.tabs.nutrition, permission: "settings.nutrition.write" },
   { href: "/staff/settings/schedule", label: S.tabs.schedule, permission: "settings.write" },
+  { href: "/staff/settings/payment", label: S.tabs.payment, permission: "settings.write" },
   { href: "/staff/settings/packages", label: S.tabs.packages, permission: "packages.write" },
   { href: "/staff/settings/swaps", label: S.tabs.swaps, permission: "swapRules.write" },
   { href: "/staff/settings/areas", label: S.tabs.areas, permission: "areas.write" },

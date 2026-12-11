@@ -1,9 +1,10 @@
 // User-facing strings for owner settings.
 export const S = {
   title: "Settings",
-  tabs: { pricing: "Pricing", nutrition: "Nutrition", schedule: "Schedule", packages: "Packages", swaps: "Swap table", areas: "Areas", ingredients: "Ingredients", team: "Team", changes: "Change log" },
+  tabs: { pricing: "Pricing", nutrition: "Nutrition", schedule: "Schedule", payment: "Payment details", packages: "Packages", swaps: "Swap table", areas: "Areas", ingredients: "Ingredients", team: "Team", changes: "Change log" },
   pricingIntro: "Inputs of the pricing formula. New prices apply at each client's next renewal (prices are locked for 4 months).",
   nutritionIntro: "Calculator and portion-engine defaults. After a change, press Recompute on the profile table.",
+  paymentIntro: "Where clients send money. These details are printed on every quote the team sends.",
   scheduleIntro: "Service days, cutoffs and quick-start capacity. Changes apply from the next lock.",
   packagesIntro: "What each package includes. Price changes apply at renewal.",
   swapsIntro: "The like-for-like swap table clients choose from. Anything else goes to the nutritionist.",

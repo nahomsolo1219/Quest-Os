@@ -2,19 +2,20 @@
 // New sign-ups to call, sizes to confirm, check-ins to read, check-ins not filled in, swap requests.
 import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { clientSwaps, clients, consultations, nutritionProfiles } from "@db/schema";
-import { assertCan } from "@/server/authz";
+import { assertCan, can } from "@/server/authz";
 import { displayName } from "@/domain/format";
 import { formatEthiopianPhone } from "@/domain/phone";
 import type { Ctx } from "./context";
 import { checkinFormsOverview } from "./checkin-forms";
 import { loadSettings } from "./settings";
+import { quotesToFollowUp } from "./quotes";
 
 const HOUR = 3600_000;
 
 export async function nutritionistToday(ctx: Ctx) {
   assertCan(ctx.actor, "nutrition.read");
   const settings = await loadSettings(ctx.db);
-  const [open, consulted, setByPerson, provisional, swaps, forms] = await Promise.all([
+  const [open, consulted, setByPerson, provisional, swaps, forms, quoted] = await Promise.all([
     ctx.db.select({ id: clients.id, firstName: clients.firstName, lastName: clients.lastName, phone: clients.phone, status: clients.status, createdAt: clients.createdAt })
       .from(clients).where(inArray(clients.status, ["lead", "active"])).orderBy(asc(clients.createdAt)),
     ctx.db.selectDistinct({ id: consultations.clientId }).from(consultations),
@@ -25,6 +26,7 @@ export async function nutritionistToday(ctx: Ctx) {
       .where(and(eq(nutritionProfiles.isCurrent, true), eq(nutritionProfiles.provisional, true))).orderBy(asc(nutritionProfiles.setAt)),
     ctx.db.select({ n: sql<number>`count(*)::int` }).from(clientSwaps).where(eq(clientSwaps.status, "requested")),
     checkinFormsOverview(ctx),
+    can(ctx.actor, "subscriptions.read") ? quotesToFollowUp(ctx) : [],
   ]);
   const done = new Set([...consulted.map((r) => r.id), ...setByPerson.map((r) => r.id)]);
   const confirmMs = settings.schedule.quickStartConfirmHours * HOUR;
@@ -41,5 +43,7 @@ export async function nutritionistToday(ctx: Ctx) {
     toReview: forms.toReview,
     notFilled: forms.notFilled,
     swapRequests: swaps[0]?.n ?? 0,
+    /** got a quote 2–14 days ago and has no plan yet (D722) */
+    quotesToFollowUp: quoted.map((q) => ({ ...q, phoneLabel: q.phone ? formatEthiopianPhone(q.phone) : null })),
   };
 }

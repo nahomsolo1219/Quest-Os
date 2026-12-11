@@ -6,6 +6,7 @@ import { ToneBadge } from "@/components/ops/badges";
 import type { Ctx } from "@/server/services/context";
 import { nutritionistToday } from "@/server/services/nutritionist-today";
 import { addisDate, formatDate } from "@/domain/time";
+import { formatBirr } from "@/domain/money";
 
 /** One job on the list: who, what, and one button. */
 function Row({ name, detail, children, tone }: { name: string; detail?: React.ReactNode; children: React.ReactNode; tone?: "warn" | "bad" }) {
@@ -41,7 +42,7 @@ const waited = (h: number) => (h < 1 ? "Signed up just now" : h < 24 ? `Waiting 
 /** The nutritionist's home (D717): everything to do today as one list, top to bottom. */
 export async function NutritionistToday({ ctx }: { ctx: Ctx }) {
   const t = await nutritionistToday(ctx);
-  const total = t.toCall.length + t.toConfirm.length + t.toReview.length + t.notFilled.length + (t.swapRequests ? 1 : 0);
+  const total = t.toCall.length + t.toConfirm.length + t.toReview.length + t.notFilled.length + t.quotesToFollowUp.length + (t.swapRequests ? 1 : 0);
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <PageHeader title="Today" description={formatDate(addisDate(ctx.now), "long")} />
@@ -83,6 +84,16 @@ export async function NutritionistToday({ ctx }: { ctx: Ctx }) {
         {t.notFilled.map((f) => (
           <Row key={f.id} name={f.name} detail={`Sent ${formatDate(addisDate(f.sentAt))}`}>
             {f.whatsapp ? <Button asChild className="h-11"><a href={f.whatsapp} target="_blank" rel="noreferrer"><MessageCircle aria-hidden className="size-4" />WhatsApp</a></Button> : null}
+          </Row>
+        ))}
+      </Section>
+
+      <Section count={t.quotesToFollowUp.length} title="Follow up on quotes" hint="They got a price and haven't started. Call or message to ask if they have questions.">
+        {t.quotesToFollowUp.map((q) => (
+          <Row key={q.clientId} name={q.name} detail={`${q.packageName} · ${formatBirr(q.planPriceBirr)} · sent ${q.days} days ago`}>
+            {q.phone ? <Button asChild variant="outline" className="h-11"><a href={`tel:${q.phone}`}><Phone aria-hidden className="size-4" />Call</a></Button> : null}
+            {q.phone ? <Button asChild variant="outline" className="h-11"><a href={`https://wa.me/${q.phone.replace(/\D/g, "")}?text=${encodeURIComponent(`ሰላም ${q.firstName}፣ ከQuest Meals ነው። የላክንልዎትን ዋጋ አይተውታል? ጥያቄ ካለዎት ለመመለስ ዝግጁ ነኝ 🙂`)}`} target="_blank" rel="noreferrer"><MessageCircle aria-hidden className="size-4" />WhatsApp</a></Button> : null}
+            <Button asChild className="h-11"><Link href={`/staff/clients/${q.clientId}/onboard?step=plan`}>Quote<ChevronRight aria-hidden className="size-4" /></Link></Button>
           </Row>
         ))}
       </Section>

@@ -7,7 +7,7 @@ import { updateSettings } from "@/server/services/settings";
 import {
   COST_MODES, createArea, createSwapRule, moveArea, QTY_MODES, setIngredientNutrition, setIngredientPrice, updateArea, updatePackage, updateSwapRule,
 } from "@/server/services/catalog";
-import { nutritionSettingsSchema, pricingSettingsSchema, scheduleSettingsSchema } from "@/domain/settings";
+import { nutritionSettingsSchema, paymentSettingsSchema, pricingSettingsSchema, scheduleSettingsSchema } from "@/domain/settings";
 import { DELIVERY_OPTIONS } from "@/domain/types";
 import { createStaff, resetStaffPassword, setStaffActive, updateStaff } from "@/server/services/team";
 import { STAFF_ROLES } from "@/server/authz";
@@ -32,6 +32,12 @@ export async function saveNutritionSettingsAction(value: unknown, why?: string) 
 
 export async function saveScheduleAction(value: unknown, why?: string) {
   const r = await runAction(z.object({ value: scheduleSettingsSchema, reason }), { value, reason: why }, (ctx, d) => updateSettings(ctx, "schedule", d.value, d.reason || undefined), S.saved);
+  done();
+  return r;
+}
+
+export async function savePaymentAction(value: unknown, why?: string) {
+  const r = await runAction(z.object({ value: paymentSettingsSchema, reason }), { value, reason: why }, (ctx, d) => updateSettings(ctx, "payment", d.value, d.reason || undefined), S.saved);
   done();
   return r;
 }

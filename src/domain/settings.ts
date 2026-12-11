@@ -148,11 +148,24 @@ export const DEFAULT_COMMUNITY: CommunitySettings = {
   pageSize: 20,
 };
 
+/** How clients pay (D722). Shown on quotes; empty fields are left out. */
+export const paymentSettingsSchema = z.object({
+  telebirrNumber: z.string().trim().max(30),
+  telebirrName: z.string().trim().max(80),
+  bankName: z.string().trim().max(60),
+  bankAccountNumber: z.string().trim().max(40),
+  bankAccountName: z.string().trim().max(80),
+  note: z.string().trim().max(200),
+});
+export type PaymentSettings = z.infer<typeof paymentSettingsSchema>;
+export const DEFAULT_PAYMENT: PaymentSettings = { telebirrNumber: "", telebirrName: "", bankName: "", bankAccountNumber: "", bankAccountName: "", note: "" };
+
 export const SETTINGS_SCHEMAS = {
   pricing: pricingSettingsSchema,
   nutrition: nutritionSettingsSchema,
   schedule: scheduleSettingsSchema,
   community: communitySettingsSchema,
+  payment: paymentSettingsSchema,
 } as const;
 
 export const SETTINGS_DEFAULTS = {
@@ -160,6 +173,7 @@ export const SETTINGS_DEFAULTS = {
   nutrition: DEFAULT_NUTRITION,
   schedule: DEFAULT_SCHEDULE,
   community: DEFAULT_COMMUNITY,
+  payment: DEFAULT_PAYMENT,
 } as const;
 
 export type SettingsKey = keyof typeof SETTINGS_SCHEMAS;
@@ -168,4 +182,5 @@ export type AllSettings = {
   nutrition: NutritionSettings;
   schedule: ScheduleSettings;
   community: CommunitySettings;
+  payment: PaymentSettings;
 };
