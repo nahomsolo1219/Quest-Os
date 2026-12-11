@@ -21,30 +21,42 @@ const s = StyleSheet.create({
   head: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   logo: { width: 110 },
   ref: { fontSize: 8.5, color: SOFT, textAlign: "right", lineHeight: 1.5 },
-  hello: { fontSize: 30, fontFamily: "Helvetica-Bold", marginTop: 46, lineHeight: 1.15 },
+  hello: { fontSize: 28, fontFamily: "Helvetica-Bold", marginTop: 30, lineHeight: 1.15 },
   helloSub: { fontSize: 12, color: SOFT, marginTop: 8 },
-  card: { marginTop: 30, backgroundColor: FOREST, borderRadius: 14, paddingVertical: 30, paddingHorizontal: 30, overflow: "hidden", position: "relative" },
+  card: { marginTop: 22, backgroundColor: FOREST, borderRadius: 14, paddingVertical: 24, paddingHorizontal: 28, overflow: "hidden", position: "relative" },
   ring: { position: "absolute", right: -60, top: -60 },
   priceLabel: { fontSize: 9, color: LIME, letterSpacing: 1.2, textTransform: "uppercase" },
   price: { fontSize: 44, fontFamily: "Helvetica-Bold", color: "#FFFFFF", marginTop: 8 },
   per: { fontSize: 16, fontFamily: "Helvetica", color: "#C9D8C0" },
   priceSub: { fontSize: 11, color: "#C9D8C0", marginTop: 8 },
-  facts: { flexDirection: "row", marginTop: 18, gap: 10 },
-  fact: { flex: 1, backgroundColor: MIST, borderRadius: 10, padding: 14 },
+  facts: { flexDirection: "row", marginTop: 12, gap: 10 },
+  fact: { flex: 1, backgroundColor: MIST, borderRadius: 10, padding: 12 },
   factK: { fontSize: 8.5, color: SOFT, letterSpacing: 0.8, textTransform: "uppercase" },
   factV: { fontSize: 13, fontFamily: "Helvetica-Bold", marginTop: 5 },
   factS: { fontSize: 9.5, color: SOFT, marginTop: 2 },
-  incl: { marginTop: 26 },
+  incl: { marginTop: 18 },
+  h: { fontSize: 12, fontFamily: "Helvetica-Bold", marginTop: 18, marginBottom: 8 },
+  macro: { flex: 1, borderWidth: 1, borderColor: "#D5E3C6", borderRadius: 10, paddingVertical: 10, alignItems: "center" },
+  macroV: { fontSize: 16, fontFamily: "Helvetica-Bold" },
+  macroK: { fontSize: 8.5, color: SOFT, marginTop: 2, letterSpacing: 0.6, textTransform: "uppercase" },
+  line: { fontSize: 10.5, marginTop: 3 },
   inclH: { fontSize: 12, fontFamily: "Helvetica-Bold", marginBottom: 10 },
-  item: { flexDirection: "row", alignItems: "center", marginBottom: 8 },
+  item: { flexDirection: "row", alignItems: "center", marginBottom: 6 },
   tick: { width: 16, height: 16, marginRight: 10 },
-  cta: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: OAT, paddingVertical: 24, paddingHorizontal: 48 },
+  cta: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: OAT, paddingVertical: 20, paddingHorizontal: 48 },
   ctaH: { fontSize: 15, fontFamily: "Helvetica-Bold" },
   ctaT: { fontSize: 11, marginTop: 5, color: FOREST },
   ctaContact: { fontSize: 9, color: SOFT, marginTop: 12 },
 });
 
 const n = (v: number) => v.toLocaleString("en-US");
+const DAY = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+/** [1..6] → "Mon–Sat"; a gap → "Mon, Wed, Fri". */
+function dayRange(days: number[]): string {
+  const d = [...days].sort((a, b) => a - b);
+  const consecutive = d.every((x, i) => i === 0 || x === d[i - 1] + 1);
+  return consecutive && d.length > 2 ? `${DAY[d[0]]}–${DAY[d[d.length - 1]]}` : d.map((x) => DAY[x]).join(", ");
+}
 
 function QuotePdf({ q }: { q: QuoteDoc }) {
   const included = [
@@ -76,12 +88,28 @@ function QuotePdf({ q }: { q: QuoteDoc }) {
         </View>
 
         <View style={s.facts}>
-          <View style={s.fact}><Text style={s.factK}>Package</Text><Text style={s.factV}>{q.pkg.name}</Text></View>
-          <View style={s.fact}><Text style={s.factK}>Meal size</Text><Text style={s.factV}>{q.size.label}</Text>
-            <Text style={s.factS}>{`${n(q.size.kcal)} kcal · ${q.size.proteinG} g protein`}</Text></View>
-          <View style={s.fact}><Text style={s.factK}>Delivery</Text><Text style={s.factV}>{DELIVERY_LABEL[q.deliveryOption] ?? q.deliveryOption}</Text>
-            <Text style={s.factS}>{q.quickStart ? "Starts tomorrow" : "Starts next Monday"}</Text></View>
+          <View style={s.fact}><Text style={s.factK}>Package</Text><Text style={s.factV}>{q.pkg.name}</Text>
+            <Text style={s.factS}>{`Meal size ${q.size.label}`}</Text></View>
+          <View style={s.fact}><Text style={s.factK}>Dates</Text><Text style={s.factV}>{formatDate(q.dates.start)}</Text>
+            <Text style={s.factS}>{`to ${formatDate(q.dates.end)} · ${q.dates.termMonths} month${q.dates.termMonths === 1 ? "" : "s"}`}</Text></View>
+          <View style={s.fact}><Text style={s.factK}>Meals</Text><Text style={s.factV}>{dayRange(q.dates.serviceDays)}</Text>
+            <Text style={s.factS}>{DELIVERY_LABEL[q.deliveryOption] ?? q.deliveryOption}</Text></View>
         </View>
+
+        <Text style={s.h}>Your daily targets</Text>
+        <View style={s.facts}>
+          {([[n(q.targets.kcal), "kcal"], [`${q.targets.proteinG} g`, "protein"], [`${q.targets.carbG} g`, "carbs"], [`${q.targets.fatG} g`, "fat"]] as const).map(([v, k]) => (
+            <View key={k} style={s.macro}><Text style={s.macroV}>{v}</Text><Text style={s.macroK}>{k}</Text></View>
+          ))}
+        </View>
+
+        <Text style={s.h}>{q.deliveryOption === "pickup" ? "Pick-up" : "Drop-off"}</Text>
+        {q.deliveryOption === "pickup" ? <Text style={s.line}>Adorsi Cafe kitchen, Addis Ababa</Text> : (
+          <>
+            <Text style={s.line}>{[q.client.address, q.client.area].filter(Boolean).join(", ") || "Address to confirm with us on WhatsApp"}</Text>
+            {q.client.landmark ? <Text style={[s.line, { color: SOFT }]}>{`Near ${q.client.landmark}`}</Text> : null}
+          </>
+        )}
 
         <View style={s.incl}>
           <Text style={s.inclH}>{"What's included"}</Text>

@@ -118,7 +118,7 @@ export function PlanStep({ clientId, packages, client, canCreate = true }: {
           {W.getQuote}
         </Button>
         {quote && quote.ok && client ? <QuoteShare client={client} text={quoteMessage(client.firstName, pkg?.name ?? "", quote, DELIVERY_LABEL[deliveryOption] ?? deliveryOption)}
-          pdfUrl={`/staff/clients/${clientId}/quote?package=${packageId}&delivery=${deliveryOption}&quick=${start === "quick_start" ? 1 : 0}`} /> : null}
+          pdfUrl={`/staff/clients/${clientId}/quote?package=${packageId}&delivery=${deliveryOption}&quick=${start === "quick_start" ? 1 : 0}&term=${termMonths}`} /> : null}
         {canCreate ? (
           <Button className="h-11" disabled={pending || !quote || !quote.ok}
             onClick={() => run(() => createPlanAction({ clientId, packageId, deliveryOption: deliveryOption as "daily", billingPeriod, termMonths, start }),
