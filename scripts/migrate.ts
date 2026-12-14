@@ -15,6 +15,10 @@ async function main() {
     try {
       const added = await ensureFastingMenu(db);
       if (added.length) console.log(`Fasting menu: added ${added.join(", ")}`);
+      // The owner's first price list (D723): fills prices that are still empty, never overwrites.
+      const { ensureStarterPrices } = await import("../src/server/services/starter-prices");
+      const priced = await ensureStarterPrices(db);
+      if (priced.length) console.log(`Starter prices: set ${priced.join(", ")}`);
     } finally {
       await sql.end({ timeout: 5 });
     }
