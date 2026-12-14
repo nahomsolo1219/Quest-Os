@@ -299,6 +299,9 @@ export async function planOptions(ctx: Ctx) {
  * Price quote for the wizard (the same quote createSubscription uses). Quick starts are priced on the standard menu.
  * Missing ingredient prices come back as { ok: false, missing }.
  */
+/** Delivery choices shown side by side on a quote (D724). */
+const COMPARE_DELIVERY: DeliveryOption[] = ["pickup", "daily", "three_drops"];
+
 export async function onboardingQuote(ctx: Ctx, input: { clientId: string; packageId: string; deliveryOption: DeliveryOption; quickStart: boolean }) {
   assertCan(ctx.actor, "subscriptions.read");
   const [np] = await ctx.db.select().from(nutritionProfiles).where(and(eq(nutritionProfiles.clientId, input.clientId), eq(nutritionProfiles.isCurrent, true)));
@@ -311,8 +314,20 @@ export async function onboardingQuote(ctx: Ctx, input: { clientId: string; packa
     fasting: plan.fasting,
   }, today);
   if (!q.ok) return { ok: false as const, missing: q.missing };
+  // the same plan priced for pick-up, one delivery a day and three deliveries a day, so the client can choose (D724)
+  const [pkgRow] = await ctx.db.select({ deliveryOptions: packages.deliveryOptions }).from(packages).where(eq(packages.id, input.packageId));
+  const enabled = (await loadSettings(ctx.db)).pricing.enabledDeliveryOptions;
+  const compare: { option: DeliveryOption; priceDayBirr: number; planPrice: number; offered: boolean }[] = [];
+  for (const option of COMPARE_DELIVERY) {
+    const c = option === input.deliveryOption ? q : await quotePrice(ctx.db, {
+      profile: profileOf(np.size, np.goal), deliveryOption: option, packageId: input.packageId,
+      swapRuleIds: input.quickStart ? [] : plan.swapRuleIds, addonSlots: input.quickStart ? [] : plan.addons.map((a) => a.slot),
+      fasting: plan.fasting,
+    }, today);
+    if (c.ok) compare.push({ option, priceDayBirr: c.priceDayBirr, planPrice: c.planPrice, offered: enabled.includes(option) && !!pkgRow?.deliveryOptions.includes(option) });
+  }
   // no costs or margins leave this function: the nutritionist quotes clients from it (D719)
-  return { ok: true as const, priceDayBirr: q.priceDayBirr, priceMonth: q.priceMonth, planPrice: q.planPrice, sizeLabel: profileLabel(profileOf(np.size, np.goal)) };
+  return { ok: true as const, compare, priceDayBirr: q.priceDayBirr, priceMonth: q.priceMonth, planPrice: q.planPrice, sizeLabel: profileLabel(profileOf(np.size, np.goal)) };
 }
 
 /**
@@ -344,7 +359,7 @@ export async function quoteDocument(ctx: Ctx, input: { clientId: string; package
     pkg: { name: pkg.name, swapLimit: pkg.swapLimit, coaching: pkg.coaching },
     deliveryOption: input.deliveryOption, quickStart: input.quickStart,
     size: { label: q.sizeLabel, kcal: np.kcalTarget, proteinG: np.proteinG },
-    priceDayBirr: q.priceDayBirr, planPrice: q.planPrice,
+    priceDayBirr: q.priceDayBirr, planPrice: q.planPrice, compare: q.compare,
     issued: today, validUntil: addDays(today, 7),
     ref: `Q-${today.replaceAll("-", "").slice(2)}-${input.clientId.slice(0, 4).toUpperCase()}`,
   };

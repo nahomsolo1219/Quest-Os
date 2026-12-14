@@ -31,7 +31,7 @@ export function ProvisionalButton({ clientId }: { clientId: string }) {
 }
 
 type Pkg = { id: string; name: string; swapLimit: number; coaching: string; deliveryOptions: string[] };
-type Quote = { ok: true; priceDayBirr: number; priceMonth: number; planPrice: number; vatRate?: number; sizeLabel?: string } | { ok: false; missing: string[] };
+type Quote = { ok: true; priceDayBirr: number; priceMonth: number; planPrice: number; vatRate?: number; sizeLabel?: string; compare: { option: string; priceDayBirr: number; planPrice: number; offered: boolean }[] } | { ok: false; missing: string[] };
 
 /**
  * Plan step. Owner and operations create the plan and first invoice; the nutritionist (canCreate false) only quotes:
@@ -114,6 +114,23 @@ export function PlanStep({ clientId, packages, client, canCreate = true, lastQuo
           {quote.vatRate ? <p className="text-xs text-muted-foreground sm:col-span-3">Prices include {Math.round(quote.vatRate * 100)}% VAT.</p> : null}
         </div>
       ) : null}
+      {quote && quote.ok && quote.compare.length > 1 ? (
+        <div className="rounded-lg border p-3 text-sm">
+          <p className="font-semibold">The same plan by delivery choice</p>
+          <table className="mt-2 w-full">
+            <tbody>
+              {quote.compare.map((c) => (
+                <tr key={c.option} className={c.option === deliveryOption ? "font-semibold" : undefined}>
+                  <td className="py-1 pr-2">{COMPARE_LABEL[c.option] ?? c.option}{c.option === deliveryOption ? " (this quote)" : ""}{c.offered ? "" : " · not offered on this package yet"}</td>
+                  <td className="py-1 pr-2 text-right tabular-nums">{formatBirr(c.priceDayBirr)} a day</td>
+                  <td className="py-1 text-right tabular-nums">{formatBirr(c.planPrice)} a month</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-1 text-xs text-muted-foreground">Three deliveries a day means each meal arrives fresh at its own time. The PDF shows these choices too.</p>
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" className="h-11" disabled={pending || !deliveryOption}
@@ -134,6 +151,9 @@ export function PlanStep({ clientId, packages, client, canCreate = true, lastQuo
     </div>
   );
 }
+
+/** Client wording for the delivery choices compared on a quote (D724). */
+const COMPARE_LABEL: Record<string, string> = { pickup: "Pick-up at the cafe", daily: "1 delivery a day", three_drops: "3 deliveries a day" };
 
 const birr = (n: number) => `${n.toLocaleString("en-US")} ብር`;
 
