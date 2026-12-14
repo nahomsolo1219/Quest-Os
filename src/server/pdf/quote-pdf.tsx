@@ -52,6 +52,10 @@ const s = StyleSheet.create({
   macroV: { fontSize: 16, ...BOLD },
   macroK: { fontSize: 8.5, color: SOFT, marginTop: 2, letterSpacing: 0.6, textTransform: "uppercase" },
   line: { fontSize: 10, marginTop: 3 },
+  choices: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, marginTop: 8 },
+  choicesK: { fontSize: 9, color: SOFT, marginRight: 2 },
+  choice: { fontSize: 9, borderWidth: 1, borderColor: "#D5E3C6", borderRadius: 10, paddingVertical: 3, paddingHorizontal: 8 },
+  choiceOn: { fontSize: 9, ...BOLD, backgroundColor: "#E9F3DC", borderWidth: 1, borderColor: LIME, borderRadius: 10, paddingVertical: 3, paddingHorizontal: 8 },
   cols: { flexDirection: "row", gap: 20 },
   col: { flex: 1 },
   meal: { flexDirection: "row", marginBottom: 5 },
@@ -107,6 +111,7 @@ const T = {
     items: (swaps: number) => ["Meals weighed to your calories and protein", `Up to ${swaps} meal swaps a week`, "A weekly check-in with our nutritionist"],
     dropOff: "Drop-off", pickUp: "Pick-up", pickUpAt: "Adorsi Cafe kitchen, Addis Ababa", near: (l: string) => `Near ${l}`,
     noAddress: "Address to confirm with us on WhatsApp",
+    choices: "Delivery choices, per month", choice: { pickup: "Pick-up", daily: "1 delivery a day", three_drops: "3 deliveries a day" } as Record<string, string>,
     pay: "How to pay", telebirr: "Telebirr", ready: "Ready to start?", tap: "Tap here to say yes on WhatsApp", scan: "or scan to start",
     startMsg: (pkg: string, ref: string) => `Hi Quest! I'd like to start my ${pkg} plan. Quote ${ref}`,
   },
@@ -127,6 +132,7 @@ const T = {
     items: (swaps: number) => ["ለካሎሪና ለፕሮቲን ፍላጎትዎ የተመዘኑ ምግቦች", `በሳምንት እስከ ${swaps} የምግብ ለውጥ`, "ከስነ-ምግብ ባለሙያችን ጋር ሳምንታዊ ክትትል"],
     dropOff: "የማድረሻ ቦታ", pickUp: "የመውሰጃ ቦታ", pickUpAt: "Adorsi Cafe፣ አዲስ አበባ", near: (l: string) => `${l} አጠገብ`,
     noAddress: "አድራሻውን በWhatsApp እናረጋግጣለን",
+    choices: "የማድረሻ አማራጮች፣ በወር", choice: { pickup: "ከካፌው መውሰድ", daily: "በቀን 1 ጊዜ ማድረስ", three_drops: "በቀን 3 ጊዜ ማድረስ" } as Record<string, string>,
     pay: "አከፋፈል", telebirr: "Telebirr", ready: "ለመጀመር ዝግጁ ነዎት?", tap: "በWhatsApp «እሺ» ለማለት እዚህ ይጫኑ", scan: "ወይም ስካን ያድርጉ",
     startMsg: (pkg: string, ref: string) => `ሰላም Quest! የ${pkg} እቅዴን መጀመር እፈልጋለሁ። Quote ${ref}`,
   },
@@ -172,6 +178,15 @@ function QuotePdf({ q, qr, startUrl, lang }: { q: QuoteDoc; qr: string; startUrl
           <View style={s.fact}><Text style={s.factK}>{t.meals}</Text><Text style={s.factV}>{dayRange(q.dates.serviceDays, t.days)}</Text>
             <Text style={s.factS}>{t.delivery[q.deliveryOption] ?? q.deliveryOption}</Text></View>
         </View>
+
+        {q.compare.length > 1 ? (
+          <View style={s.choices}>
+            <Text style={s.choicesK}>{t.choices}</Text>
+            {q.compare.map((c) => (
+              <Text key={c.option} style={c.option === q.deliveryOption ? s.choiceOn : s.choice}>{t.choice[c.option] ?? c.option}: {n(c.planPrice)} {t.birr}</Text>
+            ))}
+          </View>
+        ) : null}
 
         <Text style={s.h}>{t.targets}</Text>
         <View style={s.facts}>
