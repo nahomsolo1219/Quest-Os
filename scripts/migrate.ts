@@ -16,7 +16,9 @@ async function main() {
       const added = await ensureFastingMenu(db);
       if (added.length) console.log(`Fasting menu: added ${added.join(", ")}`);
       // The owner's first price list (D723): fills prices that are still empty, never overwrites.
-      const { ensureStarterPrices } = await import("../src/server/services/starter-prices");
+      const { ensureStarterPrices, ensureFetaIsAyib } = await import("../src/server/services/starter-prices");
+      const swapped = await ensureFetaIsAyib(db);
+      if (swapped.length) console.log(`Feta replaced with ayib in ${swapped.join(", ")}`);
       const priced = await ensureStarterPrices(db);
       if (priced.length) console.log(`Starter prices: set ${priced.join(", ")}`);
     } finally {
