@@ -19,6 +19,8 @@ export const S = {
   saved: "Targets saved.",
   consultSaved: "Consultation saved.",
   checkinSaved: "Check-in saved.",
+  swapAddedNow: "Swap added. It applies from this week.",
+  swapAddedNext: (week: string) => `Swap added. It applies from the week of ${week}; meals already locked keep their recipe, so tell the kitchen.`,
   swapApproved: "Swap approved. The client was notified.",
   swapRejected: "Swap rejected. The client was notified.",
   cellSaved: "Cell saved and marked manual. Press Recompute to rebalance the other parts.",

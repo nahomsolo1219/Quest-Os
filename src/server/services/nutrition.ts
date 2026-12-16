@@ -1,13 +1,13 @@
 // Nutritionist area: intake queue, consultations, nutrition targets (NUT-06, NUT-08), swap approvals (SWP-05), check-ins (CHK-01).
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import {
-  checkins, clientSwaps, clients, consultations, nutritionProfiles, packages, profileDayResults, profilePortions, subscriptions, swapRules, user,
+  checkins, clientSwaps, clients, consultations, nutritionProfiles, orderDays, packages, profileDayResults, profilePortions, subscriptions, swapRules, user,
 } from "@db/schema";
 import { assertCan, can } from "@/server/authz";
 import { macroGrams, suggestNutrition, type NutritionSuggestion } from "@/domain/nutrition";
 import { changeEffectiveWeek } from "@/domain/schedule";
 import { countStandingSwaps } from "@/domain/swaps";
-import { addDays, addisDate, maxDate } from "@/domain/time";
+import { addDays, addisDate, maxDate, weekStartOf } from "@/domain/time";
 import { mealMacros, resolveMeal, roundMacros, SLOT_ORDER } from "@/domain/recipes";
 import { GOALS, PROFILES, SIZES, type DateStr, type Goal, type MenuCode, type Size } from "@/domain/types";
 import { writeAudit } from "./audit";
@@ -193,6 +193,48 @@ export async function swapApprovals(ctx: Ctx) {
       return { ...r, packageName: sub?.pkg ?? null, swapLimit: sub?.swapLimit ?? null, standing };
     }),
   };
+}
+
+/** Active swap-table rules for the staff "Add a swap" picker. */
+export async function swapRuleOptions(ctx: Ctx) {
+  assertCan(ctx.actor, "swaps.write");
+  return ctx.db.select({ id: swapRules.id, label: swapRules.label }).from(swapRules).where(eq(swapRules.active, true)).orderBy(asc(swapRules.sort));
+}
+
+/**
+ * Staff add a swap-table swap for a client (D727) — for an allergy or a request taken on a call, when the client has
+ * no app account. Approved at once and not held to the package limit (the nutritionist can already approve beyond it).
+ * It starts this week when none of this week's remaining days are locked for the client yet (a new client before
+ * their first lock), otherwise from the next week that locks. Audited.
+ */
+export async function addSwapForClient(ctx: Ctx, input: { clientId: string; swapRuleId: string; note?: string | null }) {
+  assertCan(ctx.actor, "swaps.write");
+  const [c] = await ctx.db.select({ id: clients.id }).from(clients).where(eq(clients.id, input.clientId));
+  if (!c) throw new ServiceError("Client not found.", "not_found");
+  const [rule] = await ctx.db.select().from(swapRules).where(and(eq(swapRules.id, input.swapRuleId), eq(swapRules.active, true)));
+  if (!rule) throw new ServiceError("That swap is not in the swap table.");
+  const settings = await loadSettings(ctx.db);
+  const today = addisDate(ctx.now);
+  const thisWeek = weekStartOf(today);
+  const nextWeek = changeEffectiveWeek(ctx.now, settings.schedule);
+  const [locked] = await ctx.db.select({ id: orderDays.id }).from(orderDays)
+    .where(and(eq(orderDays.clientId, c.id), gte(orderDays.serviceDate, today))).limit(1);
+  const effectiveWeekStart = locked ? nextWeek : thisWeek;
+  const row = await ctx.db.transaction(async (tx) => {
+    await tx.select({ id: clients.id }).from(clients).where(eq(clients.id, c.id)).for("no key update");
+    const existing = await tx.select().from(clientSwaps).where(and(eq(clientSwaps.clientId, c.id), eq(clientSwaps.swapRuleId, rule.id)));
+    if (existing.some((s) => (s.status === "approved" || s.status === "requested") && (s.endedWeekStart == null || s.endedWeekStart > effectiveWeekStart))) {
+      throw new ServiceError("This client already has that swap.");
+    }
+    const [created] = await tx.insert(clientSwaps).values({ clientId: c.id, swapRuleId: rule.id, status: "approved", effectiveWeekStart,
+      requestedByUserId: actorUserId(ctx.actor), decidedByUserId: actorUserId(ctx.actor), decidedAt: ctx.now,
+      note: input.note?.trim() || "Added by staff" }).returning();
+    await writeAudit(tx, ctx.actor, { action: "swap.staff_add", entity: "client_swaps", entityId: created.id,
+      after: { rule: rule.code, effectiveWeekStart }, reason: input.note?.trim() || null });
+    return created;
+  });
+  if (rule.costMode === "price_difference") await repriceForPlanChange(ctx, c.id, effectiveWeekStart, `Swap ${rule.code} added by staff`);
+  return { ...row, startsThisWeek: !locked };
 }
 
 /** Approve or reject a requested swap. Approving a custom request may map it to a swap-table rule. Audited. */

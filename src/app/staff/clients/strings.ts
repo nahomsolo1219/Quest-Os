@@ -53,6 +53,11 @@ export const S = {
   height: "Height (cm)",
   activity: "Activity",
   goal: "Goal",
+  bodyRecomp: "Body recomposition",
+  bodyRecompHint: "Wants to lose fat and build muscle at the same time. Choose the closer goal above, then adjust calories and protein in Nutrition.",
+  healthConditions: "Health conditions",
+  healthConditionsHint: "For example: diabetes, high blood pressure",
+  healthConditionsNote: "Ask on the first call. Only the owner, operations and the nutritionist see this; the kitchen and riders do not.",
   checkInDay: "Weekly check-in day (the form goes out at 9:00)",
   notSet: "Not set",
 
@@ -89,7 +94,9 @@ export const S = {
   repriceReason: "Reason (needed while the price is locked)",
   repriced: (p: string) => `New plan price ${p}.`,
 
-  swapsEmpty: "No swaps. The client eats the standard menu. Swaps are set from the nutrition swap screen or the client app.",
+  swapsEmpty: "No swaps. The client eats the standard menu.",
+  addSwapTitle: "Add a swap",
+  addSwapIntro: "Use this for an allergy or a swap the client asked for on a call. It starts this week for a client whose meals are not locked yet, otherwise from the next week that locks.",
   addonsTitle: "Add-ons",
   invoicesEmpty: "No invoices yet. The first invoice is created when a plan is chosen.",
   recordCash: "Record cash payment",

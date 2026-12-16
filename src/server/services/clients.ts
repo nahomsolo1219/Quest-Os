@@ -248,6 +248,8 @@ export type ClientUpdate = Partial<{
   notes: string | null;
   allergies: string[];
   dislikes: string[];
+  healthConditions: string[];
+  bodyRecomp: boolean;
   sex: Sex | null;
   age: number | null;
   weightG: number | null;
@@ -258,7 +260,7 @@ export type ClientUpdate = Partial<{
   fasting: FastingPref;
 }>;
 
-const BODY_FIELDS = new Set(["sex", "age", "weightG", "heightCm", "activity", "goal", "notes"]);
+const BODY_FIELDS = new Set(["sex", "age", "weightG", "heightCm", "activity", "goal", "notes", "healthConditions", "bodyRecomp"]);
 /** Fields that change what is cooked or where it goes: they enter at the next weekly lock (business rule 2). */
 const NEXT_LOCK_FIELDS = new Set(["address", "areaId", "landmark", "allergies", "dislikes", "fasting"]);
 
@@ -283,6 +285,7 @@ export async function updateClient(ctx: Ctx, clientId: string, fields: ClientUpd
   for (const k of ["address", "landmark", "notes"] as const) if (typeof next[k] === "string") next[k] = (next[k] as string).trim() || null;
   if (next.allergies) next.allergies = cleanList(next.allergies);
   if (next.dislikes) next.dislikes = cleanList(next.dislikes);
+  if (next.healthConditions) next.healthConditions = cleanList(next.healthConditions);
   if (next.age != null && (!Number.isInteger(next.age) || next.age < 12 || next.age > 100)) throw new ServiceError("Age must be 12 to 100 years.");
   if (next.weightG != null && (!Number.isInteger(next.weightG) || next.weightG < 30000 || next.weightG > 300000)) throw new ServiceError("Weight must be 30 to 300 kg.");
   if (next.heightCm != null && (!Number.isInteger(next.heightCm) || next.heightCm < 120 || next.heightCm > 230)) throw new ServiceError("Height must be 120 to 230 cm.");

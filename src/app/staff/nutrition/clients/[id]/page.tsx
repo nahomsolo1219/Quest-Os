@@ -44,6 +44,7 @@ export default async function ClientNutritionPage({ params }: { params: Promise<
     ["Sex", c.sex === "male" ? "Male" : c.sex === "female" ? "Female" : "–"], ["Age", c.age ? `${c.age}` : "–"], ["Weight", c.weightG ? `${(c.weightG / 1000).toFixed(1)} kg` : "–"],
     ["Height", c.heightCm ? `${c.heightCm} cm` : "–"], ["Activity", c.activity ? ACTIVITY[c.activity] : "–"], ["Goal", goalLabel(c.goal)],
     ["Allergies", c.allergies.join(", ") || "None"], ["Dislikes", c.dislikes.join(", ") || "None"],
+    ["Health conditions", c.healthConditions.join(", ") || "None"], ["Body recomposition", c.bodyRecomp ? "Yes" : "No"],
   ];
   const defaults = cur
     ? { size: cur.size, goal: cur.goal, kcalTarget: cur.kcalTarget, proteinG: cur.proteinG, carbG: cur.carbG, fatG: cur.fatG, note: "" }

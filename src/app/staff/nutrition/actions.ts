@@ -3,10 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { runAction } from "@/server/actions";
-import { decideSwap, logCheckin, recordConsultation, setNutrition } from "@/server/services/nutrition";
+import { addSwapForClient, decideSwap, logCheckin, recordConsultation, setNutrition } from "@/server/services/nutrition";
 import { recomputePortions, setPortionCell } from "@/server/services/portions";
 import { reviewCheckinForm, sendCheckinForm } from "@/server/services/checkin-forms";
-import { addisInstant } from "@/domain/time";
+import { addisInstant, formatDate } from "@/domain/time";
 import { PROFILES, SIZES, GOALS } from "@/domain/types";
 import { S } from "./strings";
 
@@ -50,6 +50,15 @@ export async function logCheckinAction(input: z.infer<typeof checkinSchema>) {
 const decideSchema = z.object({ id: z.uuid(), approve: z.boolean(), note: z.string().max(500).optional(), swapRuleId: z.uuid().nullable().optional() });
 export async function decideSwapAction(input: z.infer<typeof decideSchema>) {
   const r = await runAction(decideSchema, input, async (ctx, d) => { await decideSwap(ctx, d); }, input.approve ? S.swapApproved : S.swapRejected);
+  revalidatePath("/staff/nutrition", "layout");
+  return r;
+}
+
+const addSwapSchema = z.object({ clientId: z.uuid(), swapRuleId: z.uuid("Choose a swap."), note: z.string().max(300).optional() });
+export async function addSwapForClientAction(input: z.infer<typeof addSwapSchema>) {
+  const r = await runAction(addSwapSchema, input, (ctx, d) => addSwapForClient(ctx, d));
+  if (r.ok) r.message = r.data.startsThisWeek ? S.swapAddedNow : S.swapAddedNext(formatDate(r.data.effectiveWeekStart, "long"));
+  revalidatePath("/staff/clients", "layout");
   revalidatePath("/staff/nutrition", "layout");
   return r;
 }

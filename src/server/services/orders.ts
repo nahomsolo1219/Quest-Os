@@ -1,7 +1,7 @@
 // Weekly orders and quick start (module 7): the Thursday lock, the daily 18:00 quick-start lock, and drops.
-import { and, asc, eq, gt, gte, inArray, lte, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
 import {
-  accountCredits, areas, auditLog, clients, deliveryDrops, invoices, orderDays, orderMeals, pauses, payments, subscriptions, weeklyOrders,
+  accountCredits, areas, auditLog, clientSwaps, clients, deliveryDrops, invoices, orderDays, orderMeals, pauses, payments, subscriptions, weeklyOrders,
 } from "@db/schema";
 import type { DbOrTx } from "@db/client";
 import { buildOrderDays, lockWeek, type OrderDayDraft } from "@/domain/orders";
@@ -268,7 +268,13 @@ export async function lockQuickStarts({ db, now }: Snapshot) {
     const plans = await loadClientPlanInputs(db, [sub.clientId], weekStartOf(startDate));
     const plan = plans.get(sub.clientId);
     if (!plan) continue;
-    const client = { ...withDelivery(plan, sub.deliveryOption), swapRuleIds: [], addons: [] }; // standard menu, no swaps (quick start step 3)
+    // standard menu, no add-ons and none of the client's own swap requests (quick start step 3). The exception is a
+    // swap a staff member set or approved (D727): an allergy swap must reach the first meals, not only the first full week.
+    const staffSwaps = await db.select({ ruleId: clientSwaps.swapRuleId, effectiveWeekStart: clientSwaps.effectiveWeekStart, endedWeekStart: clientSwaps.endedWeekStart })
+      .from(clientSwaps).where(and(eq(clientSwaps.clientId, sub.clientId), eq(clientSwaps.status, "approved"), isNotNull(clientSwaps.decidedByUserId), isNotNull(clientSwaps.swapRuleId)));
+    const qsWeek = weekStartOf(startDate);
+    const client = { ...withDelivery(plan, sub.deliveryOption), addons: [],
+      swapRuleIds: staffSwaps.filter((x) => x.effectiveWeekStart <= qsWeek && (x.endedWeekStart == null || x.endedWeekStart > qsWeek)).map((x) => x.ruleId!) };
     const qsStart = startDate, qsEnd = periodEnd;
     await db.transaction(async (tx) => {
       await tx.select({ id: subscriptions.id }).from(subscriptions).where(eq(subscriptions.id, sub.id)).for("update");

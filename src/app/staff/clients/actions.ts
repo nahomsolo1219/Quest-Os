@@ -41,6 +41,8 @@ const updateSchema = z.object({
     notes: z.string().max(4000).nullable().optional(),
     allergies: list.optional(),
     dislikes: list.optional(),
+    healthConditions: list.optional(),
+    bodyRecomp: z.boolean().optional(),
     sex: z.enum(SEXES).nullable().optional(),
     age: nullableInt(12, 100, "Age must be 12 to 100 years."),
     weightG: nullableInt(30000, 300000, "Weight must be 30 to 300 kg."),
