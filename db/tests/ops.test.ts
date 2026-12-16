@@ -13,6 +13,7 @@ import {
 } from "../../src/server/services/clients";
 import { lockWeekNow, previewWeek, quickStartQueue, recordCashPayment, todaySummary, todayTasks, weekReview } from "../../src/server/services/ops";
 import { createSubscription } from "../../src/server/services/subscriptions";
+import { addSwapForClient } from "../../src/server/services/nutrition";
 import { inRollback, testDb } from "./helpers";
 
 const { db, sql: conn } = testDb();
@@ -192,6 +193,28 @@ describe("Client edits", () => {
 });
 
 describe("Quick start onboarding (ORD-11)", () => {
+  it("a swap added by staff reaches the quick-start meals (D727)", async () => {
+    await inRollback(db, async (tx) => {
+      await tx.update(s.ingredients).set({ costPerUnitBirr: sql`case when ${s.ingredients.purchaseUnit} = 'piece' then 15 else 400 end` });
+      const ops = await staffActor(tx, "nebiyou@questmeals.demo");
+      const ctx: Ctx = { db: tx, actor: ops, now: WED10 };
+      const lead = await createLead(ctx, { firstName: "Allergy", lastName: "Starter", phone: "0955000112", source: "referral" });
+      await updateClient(ctx, lead.id, { sex: "female", age: 28, weightG: 65000, heightCm: 165, activity: "light", goal: "lean" });
+      await ensureProvisionalProfile(ctx, lead.id);
+      const [pkg] = await tx.select().from(s.packages).where(eq(s.packages.code, "essential"));
+      const [rule] = await tx.select().from(s.swapRules).limit(1);
+      const added = await addSwapForClient(ctx, { clientId: lead.id, swapRuleId: rule.id, note: "Allergy" });
+      expect(added.startsThisWeek).toBe(true);
+      const { invoice } = await createSubscription(ctx, { clientId: lead.id, packageId: pkg.id, deliveryOption: "pickup", billingPeriod: "weekly", termMonths: 1, start: "quick_start" });
+      await recordCashPayment({ ...ctx, now: at("2026-10-21T12:00:00Z") }, { invoiceId: invoice.id });
+      await runJob(tx as never, "daily-quick-start", at("2026-10-21T15:00:05Z"));
+      const meals = await tx.select({ items: s.orderMeals.items }).from(s.orderMeals).where(eq(s.orderMeals.clientId, lead.id));
+      expect(meals.length).toBeGreaterThan(0);
+      const sources = meals.flatMap((m) => (m.items as { source?: { kind?: string; code?: string } }[]).map((it) => it.source)).filter(Boolean);
+      expect(sources.some((x) => x?.kind === "swap" && x.code === rule.code)).toBe(true);
+    });
+  });
+
   it("a quick-start client starts on the standard menu with no swaps and a provisional profile", async () => {
     await inRollback(db, async (tx) => {
       await tx.update(s.ingredients).set({ costPerUnitBirr: sql`case when ${s.ingredients.purchaseUnit} = 'piece' then 15 else 400 end` });

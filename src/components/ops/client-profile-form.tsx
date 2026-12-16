@@ -22,6 +22,8 @@ const schema = z.object({
   landmark: z.string(),
   allergies: z.string(),
   dislikes: z.string(),
+  healthConditions: z.string(),
+  bodyRecomp: z.boolean(),
   sex: z.string(),
   age: optNum(12, 100, "Age must be 12 to 100 years."),
   weightKg: optNum(30, 300, "Weight must be 30 to 300 kg."),
@@ -37,6 +39,7 @@ export type ProfileDefaults = {
   firstName: string; lastName: string; address: string | null; areaId: string | null; landmark: string | null;
   allergies: string[]; dislikes: string[]; sex: string | null; age: number | null; weightG: number | null; heightCm: number | null;
   activity: string | null; goal: string | null; checkInWeekday: number | null; fasting: string;
+  healthConditions: string[]; bodyRecomp: boolean;
 };
 
 const splitList = (v: string) => v.split(",").map((x) => x.trim()).filter(Boolean);
@@ -47,6 +50,7 @@ export function toUpdateFields(v: Values) {
   return {
     firstName: v.firstName, lastName: v.lastName, address: v.address || null, areaId: v.areaId || null, landmark: v.landmark || null,
     allergies: splitList(v.allergies), dislikes: splitList(v.dislikes),
+    healthConditions: splitList(v.healthConditions), bodyRecomp: v.bodyRecomp,
     sex: orNull<"male" | "female">(v.sex), age: v.age ? Math.round(Number(v.age)) : null,
     weightG: v.weightKg ? Math.round(Number(v.weightKg) * 1000) : null, heightCm: v.heightCm ? Math.round(Number(v.heightCm)) : null,
     activity: orNull<"sedentary" | "light" | "moderate" | "very_active" | "athlete">(v.activity), goal: orNull<"lean" | "build">(v.goal),
@@ -84,10 +88,11 @@ export function ClientProfileForm({ clientId, defaults, areas, mode = "full", su
       weightKg: defaults.weightG ? String(defaults.weightG / 1000) : "", heightCm: defaults.heightCm?.toString() ?? "",
       activity: defaults.activity ?? "", goal: defaults.goal ?? "", checkInWeekday: defaults.checkInWeekday?.toString() ?? "",
       fasting: defaults.fasting || "none",
+      healthConditions: defaults.healthConditions.join(", "), bodyRecomp: defaults.bodyRecomp,
     },
   });
   const err = form.formState.errors;
-  const field = (name: keyof Values, label: string, props: React.ComponentProps<typeof Input> = {}) => (
+  const field = (name: Exclude<keyof Values, "bodyRecomp">, label: string, props: React.ComponentProps<typeof Input> = {}) => (
     <div className="space-y-1.5">
       <Label htmlFor={`pf-${name}`}>{label}</Label>
       <Input id={`pf-${name}`} className="h-11" {...props} {...form.register(name)} />
@@ -113,9 +118,20 @@ export function ClientProfileForm({ clientId, defaults, areas, mode = "full", su
           {err.goal ? <p className="mt-1 text-sm text-danger">{err.goal.message}</p> : null}
         </div>
       </div>
+      <label htmlFor="pf-bodyRecomp" className="flex min-h-11 items-start gap-3 rounded-md border bg-card p-3 text-sm">
+        <input id="pf-bodyRecomp" type="checkbox" className="mt-0.5 size-5" {...form.register("bodyRecomp")} />
+        <span>
+          <span className="font-medium">{S.bodyRecomp}</span>
+          <span className="block text-xs text-muted-foreground">{S.bodyRecompHint}</span>
+        </span>
+      </label>
       <div className="grid gap-4 sm:grid-cols-2">
         {field("allergies", S.allergies, { placeholder: S.listHint })}
         {field("dislikes", S.dislikes, { placeholder: S.listHint })}
+        <div className="sm:col-span-2">
+          {field("healthConditions", S.healthConditions, { placeholder: S.healthConditionsHint })}
+          <p className="mt-1 text-xs text-muted-foreground">{S.healthConditionsNote}</p>
+        </div>
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor="pf-fasting">Fasting on Wednesdays and Fridays</Label>
           <select id="pf-fasting" className="h-11 w-full rounded-md border bg-card px-3 text-sm" {...form.register("fasting")}>

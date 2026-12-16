@@ -60,6 +60,10 @@ export const clients = pgTable(
     goal: goalEnum("goal"),
     allergies: text("allergies").array().notNull().default(sql`'{}'::text[]`),
     dislikes: text("dislikes").array().notNull().default(sql`'{}'::text[]`),
+    /** Health conditions the client told the nutritionist about, e.g. diabetes (D726). Never shown to kitchen or riders. */
+    healthConditions: text("health_conditions").array().notNull().default(sql`'{}'::text[]`),
+    /** Body recomposition: lose fat while building muscle. Sits next to the lean/build goal (D726). */
+    bodyRecomp: boolean("body_recomp").notNull().default(false),
     address: text("address"),
     areaId: uuid("area_id").references(() => areas.id, { onDelete: "set null" }),
     landmark: text("landmark"),

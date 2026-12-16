@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { AccountBox } from "@/components/ops/account-box";
 import { ClientStatusBadge, ConflictList, InvoiceBadge, OrderStatusBadge, PaymentBadge, PaymentRowBadge, ToneBadge } from "@/components/ops/badges";
 import { ClientProfileForm } from "@/components/ops/client-profile-form";
+import { AddSwap } from "@/components/nutrition/add-swap";
 import { NotesForm } from "@/components/ops/notes-form";
 import { RemoveLeadButton } from "@/components/ops/remove-lead";
 import { CashPaymentForm, DiscountForm, PauseForm, RenewButton, RepriceForm } from "@/components/ops/plan-actions";
@@ -18,6 +19,7 @@ import { DELIVERY_LABEL, INVOICE_KIND_LABEL, METHOD_LABEL, SLOT_LABEL, SOURCE_LA
 import { can } from "@/server/authz";
 import { requirePageActor, serviceCtx } from "@/server/session";
 import { getClientDetail, listAreas } from "@/server/services/clients";
+import { swapRuleOptions } from "@/server/services/nutrition";
 import { receiptUrl } from "@/server/services/billing";
 import { ServiceError } from "@/server/services/context";
 import { formatBirr } from "@/domain/money";
@@ -54,6 +56,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
     throw e;
   }
   const areas = await listAreas(ctx);
+  const swapRules = can(actor, "swaps.write") ? await swapRuleOptions(ctx) : [];
   const c = d.client;
   const sub = d.subscription;
   const today = addisDate(ctx.now);
@@ -102,7 +105,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
               <CardHeader><CardTitle>{S.tabs.profile}</CardTitle></CardHeader>
               <CardContent>
                 {can(actor, "clients.intake") || can(actor, "clients.writeBodyStats") ? (
-                  <ClientProfileForm clientId={c.id} areas={areas} defaults={{ firstName: c.firstName, lastName: c.lastName, address: c.address, areaId: c.areaId, landmark: c.landmark, allergies: c.allergies, dislikes: c.dislikes, sex: c.sex, age: c.age, weightG: c.weightG, heightCm: c.heightCm, activity: c.activity, goal: c.goal, checkInWeekday: c.checkInWeekday, fasting: c.fasting }} />
+                  <ClientProfileForm clientId={c.id} areas={areas} defaults={{ firstName: c.firstName, lastName: c.lastName, address: c.address, areaId: c.areaId, landmark: c.landmark, allergies: c.allergies, dislikes: c.dislikes, sex: c.sex, age: c.age, weightG: c.weightG, heightCm: c.heightCm, activity: c.activity, goal: c.goal, checkInWeekday: c.checkInWeekday, fasting: c.fasting, healthConditions: c.healthConditions, bodyRecomp: c.bodyRecomp }} />
                 ) : null}
               </CardContent>
             </Card>
@@ -222,6 +225,15 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
               </ul>
             </CardContent></Card>
           ) : <EmptyState title={S.swapsEmpty} />}
+          {swapRules.length ? (
+            <Card>
+              <CardHeader><CardTitle>{S.addSwapTitle}</CardTitle></CardHeader>
+              <CardContent className="space-y-3">
+                <p className="text-sm text-muted-foreground">{S.addSwapIntro}</p>
+                <AddSwap clientId={c.id} rules={swapRules} />
+              </CardContent>
+            </Card>
+          ) : null}
           {d.addons.length ? (
             <Card>
               <CardHeader><CardTitle>{S.addonsTitle}</CardTitle></CardHeader>
