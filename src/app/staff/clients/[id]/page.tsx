@@ -14,13 +14,14 @@ import { ClientProfileForm } from "@/components/ops/client-profile-form";
 import { AddSwap } from "@/components/nutrition/add-swap";
 import { NotesForm } from "@/components/ops/notes-form";
 import { RemoveLeadButton } from "@/components/ops/remove-lead";
-import { AdjustCreditForm, StaffPaymentForm, UseCreditButton, DiscountForm, LastDayForm, PauseForm, RenewButton, RepriceForm } from "@/components/ops/plan-actions";
+import { AdjustCreditForm, CookDaysForm, StaffPaymentForm, UseCreditButton, DiscountForm, LastDayForm, PauseForm, RenewButton, RepriceForm } from "@/components/ops/plan-actions";
 import { DELIVERY_LABEL, INVOICE_KIND_LABEL, METHOD_LABEL, SLOT_LABEL, SOURCE_LABEL, SUB_STATUS_LABEL, WEEKDAY_LABEL } from "@/components/ops/labels";
 import { can } from "@/server/authz";
 import { requirePageActor, serviceCtx } from "@/server/session";
 import { getClientDetail, listAreas } from "@/server/services/clients";
 import { swapRuleOptions } from "@/server/services/nutrition";
 import { listClientCredits, receiptUrl } from "@/server/services/billing";
+import { cookableDays } from "@/server/services/orders";
 import { ServiceError } from "@/server/services/context";
 import { formatBirr } from "@/domain/money";
 import { formatEthiopianPhone } from "@/domain/phone";
@@ -61,6 +62,8 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
   const sub = d.subscription;
   const today = addisDate(ctx.now);
   const isOwner = can(actor, "discounts.apply");
+  const cookDays = d.subscription && can(actor, "orders.cookDays") && ["active", "paused", "pending_payment"].includes(d.subscription.status)
+    ? await cookableDays(ctx, d.client.id, d.subscription.startDate, d.subscription.endDate) : [];
   const credit = d.canMoney ? await listClientCredits(ctx, d.client.id) : null;
   const receipts = new Map<string, string>();
   for (const inv of d.invoices) for (const p of inv.payments) if (p.receiptKey) receipts.set(p.id, await receiptUrl(ctx, p.receiptKey));
@@ -189,6 +192,15 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
                   <CardContent className="space-y-3">
                     <p className="text-sm text-muted-foreground">{S.lastDayIntro}</p>
                     <LastDayForm clientId={c.id} endDate={sub.endDate} minDate={today > sub.startDate ? today : sub.startDate} />
+                  </CardContent>
+                </Card>
+              ) : null}
+              {cookDays.length ? (
+                <Card>
+                  <CardHeader><CardTitle>{S.cookDaysTitle}</CardTitle></CardHeader>
+                  <CardContent className="space-y-3">
+                    <p className="text-sm text-muted-foreground">{S.cookDaysHelp}</p>
+                    <CookDaysForm clientId={c.id} days={cookDays.map((x) => ({ ...x, label: formatDate(x.date) }))} />
                   </CardContent>
                 </Card>
               ) : null}

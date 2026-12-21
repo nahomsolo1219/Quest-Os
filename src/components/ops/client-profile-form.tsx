@@ -55,7 +55,7 @@ export function toUpdateFields(v: Values) {
     weightG: v.weightKg ? Math.round(Number(v.weightKg) * 1000) : null, heightCm: v.heightCm ? Math.round(Number(v.heightCm)) : null,
     activity: orNull<"sedentary" | "light" | "moderate" | "very_active" | "athlete">(v.activity), goal: orNull<"lean" | "build">(v.goal),
     checkInWeekday: v.checkInWeekday ? Number(v.checkInWeekday) : null,
-    fasting: (v.fasting || "none") as "none" | "no_fish" | "with_fish",
+    fasting: (v.fasting || "none") as "none" | "no_fish" | "with_fish" | "gena_fish",
   };
 }
 
@@ -133,13 +133,14 @@ export function ClientProfileForm({ clientId, defaults, areas, mode = "full", su
           <p className="mt-1 text-xs text-muted-foreground">{S.healthConditionsNote}</p>
         </div>
         <div className="space-y-1.5 sm:col-span-2">
-          <Label htmlFor="pf-fasting">Fasting on Wednesdays and Fridays</Label>
+          <Label htmlFor="pf-fasting">Fasting</Label>
           <select id="pf-fasting" className="h-11 w-full rounded-md border bg-card px-3 text-sm" {...form.register("fasting")}>
             <option value="none">Doesn&apos;t fast</option>
-            <option value="no_fish">Fasts, no fish (no animal products)</option>
-            <option value="with_fish">Fasts, eats fish</option>
+            <option value="no_fish">Wednesdays and Fridays, no fish (no animal products)</option>
+            <option value="with_fish">Wednesdays and Fridays, eats fish</option>
+            <option value="gena_fish">Gena tsom: fasts every day, eats fish</option>
           </select>
-          <p className="text-xs text-muted-foreground">Fasting clients get the fasting menu on those days. Starts from the next week that locks.</p>
+          <p className="text-xs text-muted-foreground">Fasting clients get the fasting menu on their fasting days. Starts from the next week that locks.</p>
         </div>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">

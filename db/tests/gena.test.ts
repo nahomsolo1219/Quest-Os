@@ -1,0 +1,79 @@
+// Gena tsom with fish (D731): a menu for every day of the week, and the owner's "cook on these days" tool.
+import { afterAll, describe, expect, it } from "vitest";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import * as s from "../schema";
+import { ForbiddenError, type Actor } from "../../src/server/authz";
+import { DEFAULT_SCHEDULE } from "../../src/domain/settings";
+import { menuForClient } from "../../src/domain/schedule";
+import { runJob } from "../../src/server/jobs";
+import { ensureFastingMenu } from "../../src/server/services/fasting-menu";
+import { cookForClientOnDays } from "../../src/server/services/orders";
+import { createSubscription } from "../../src/server/services/subscriptions";
+import { inRollback, testDb } from "./helpers";
+
+const { db, sql: conn } = testDb();
+afterAll(() => conn.end({ timeout: 5 }));
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+const at = (iso: string) => new Date(iso);
+async function staff(tx: Tx, email: string): Promise<Actor> {
+  const [u] = await tx.select().from(s.user).where(eq(s.user.email, email));
+  return { userId: u.id, roles: u.roles, clientId: null, name: u.name };
+}
+
+describe("Gena tsom menu", () => {
+  it("gives a Gena client that weekday's Gena menu every day, fasting weekday or not", () => {
+    const sch = DEFAULT_SCHEDULE;
+    // 19 Oct 2026 is a Monday
+    expect(["2026-10-19", "2026-10-20", "2026-10-21", "2026-10-22", "2026-10-23", "2026-10-24", "2026-10-25"].map((d) => menuForClient(d, "gena_fish", sch)))
+      .toEqual(["H", "I", "J", "K", "I", "J", "K"]);
+    expect(menuForClient("2026-10-20", "with_fish", sch)).toBe(sch.rotation[2]);
+  });
+
+  it("the owner puts an already-paid Gena client on the sheet after the cut-off; nothing is billed", async () => {
+    await inRollback(db, async (tx) => {
+      await ensureFastingMenu(tx);
+      expect(await ensureFastingMenu(tx)).toEqual([]); // added once
+      await tx.update(s.ingredients).set({ costPerUnitBirr: sql`case when ${s.ingredients.purchaseUnit} = 'piece' then 15 else 400 end` });
+      const ops = await staff(tx, "nebiyou@questmeals.demo");
+      const owner = await staff(tx, "fahim@questmeals.demo");
+      const [c] = await tx.insert(s.clients).values({ firstName: "Gena", lastName: "Fish", phone: "+251955000731", status: "lead", sex: "male", age: 27, weightG: 88000,
+        heightCm: 188, activity: "moderate", goal: "lean", fasting: "gena_fish", allergies: ["Peanut"] }).returning();
+      await tx.insert(s.nutritionProfiles).values({ clientId: c.id, bmr: 1780, tdee: 2759, suggestedKcal: 2207, suggestedSize: "M", suggestedProteinG: 158,
+        suggestedCarbG: 210, suggestedFatG: 70, kcalTarget: 2100, size: "M", goal: "lean", proteinG: 158, carbG: 210, fatG: 70, provisional: true, isCurrent: true });
+      const [pkg] = await tx.select().from(s.packages).where(eq(s.packages.code, "essential"));
+      const q = await createSubscription({ db: tx, actor: ops, now: at("2026-10-18T07:00:00Z") }, { clientId: c.id, packageId: pkg.id, deliveryOption: "pickup", billingPeriod: "weekly", termMonths: 1, start: "quick_start" });
+      const monEve = at("2026-10-19T16:00:00Z"); // Monday 19:00 Addis, after the daily cut-off
+      const dates = ["2026-10-20", "2026-10-21", "2026-10-22"];
+      await expect(cookForClientOnDays({ db: tx, actor: ops, now: monEve }, { clientId: c.id, dates, reason: "Paid in cash" })).rejects.toThrow(ForbiddenError);
+      await expect(cookForClientOnDays({ db: tx, actor: owner, now: monEve }, { clientId: c.id, dates: ["2026-10-18"], reason: "Paid in cash" })).rejects.toThrow(/passed/);
+      const r = await cookForClientOnDays({ db: tx, actor: owner, now: monEve }, { clientId: c.id, dates, reason: "Paid 15,350 in cash for the week" });
+      expect(r.dates).toEqual(dates);
+      expect(r.meals).toBe(12);
+      const days = await tx.select().from(s.orderDays).where(eq(s.orderDays.clientId, c.id)).orderBy(s.orderDays.serviceDate);
+      expect(days.map((d) => d.menu)).toEqual(["I", "J", "K"]);
+      const meals = await tx.select({ date: s.orderDays.serviceDate, slot: s.orderMeals.slot, name: s.meals.name, conflicts: s.orderMeals.conflicts }).from(s.orderMeals)
+        .innerJoin(s.orderDays, eq(s.orderDays.id, s.orderMeals.orderDayId)).innerJoin(s.meals, eq(s.meals.id, s.orderMeals.mealId)).where(eq(s.orderMeals.clientId, c.id));
+      const dish = (date: string, slot: string) => meals.find((m) => m.date === date && m.slot === slot)?.name;
+      expect(dish("2026-10-20", "breakfast")).toBe("Tofu scramble with toast");
+      expect(dish("2026-10-20", "lunch")).toBe("Lemon-garlic Nile perch with rice and vegetables"); // borrowed from the fish menu
+      expect(dish("2026-10-20", "dinner")).toBe("Awaze tilapia rice bowl");
+      expect(dish("2026-10-21", "dinner")).toBe("Tuna and bean chili with rice");
+      expect(dish("2026-10-22", "breakfast")).toBe("Ful with bread");
+      expect(dish("2026-10-22", "snack")).toBe("Roasted chickpeas and papaya");
+      // no peanut anywhere in the Gena dishes
+      expect(meals.flatMap((m) => m.conflicts as string[]).filter((x) => /peanut/i.test(x))).toEqual([]);
+      // a delivery stop exists for each day
+      expect(await tx.select().from(s.deliveryDrops).where(and(eq(s.deliveryDrops.clientId, c.id), inArray(s.deliveryDrops.dropDate, dates)))).toHaveLength(3);
+      // nothing to pay for those days, now or after the next locks
+      const live = () => tx.select().from(s.invoices).where(and(eq(s.invoices.clientId, c.id), eq(s.invoices.kind, "adjustment")));
+      expect((await live()).map((i) => [i.periodStart, i.periodEnd, i.amountBirr, i.status])).toEqual([["2026-10-20", "2026-10-22", 0, "paid"]]);
+      const [qs] = await tx.select().from(s.invoices).where(eq(s.invoices.id, q.invoice.id));
+      expect(qs.serviceDays).toBe(q.invoice.serviceDays - 3); // the unpaid quick start no longer asks for those days
+      expect(qs.amountBirr).toBeLessThan(q.invoice.amountBirr);
+      await runJob(tx as never, "thursday-lock", at("2026-10-22T15:00:05Z"));
+      const billed = await tx.select().from(s.invoices).where(and(eq(s.invoices.clientId, c.id), eq(s.invoices.status, "issued")));
+      expect(billed.every((i) => i.periodEnd < "2026-10-20" || i.periodStart > "2026-10-22" || i.id === q.invoice.id)).toBe(true);
+      await expect(cookForClientOnDays({ db: tx, actor: owner, now: monEve }, { clientId: c.id, dates, reason: "again" })).rejects.toThrow(/already on the production sheet/);
+    });
+  });
+});

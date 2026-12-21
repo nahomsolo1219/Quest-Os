@@ -7,18 +7,22 @@ export function menuForDate(date: DateStr, s: ScheduleSettings): MenuCode {
   return s.rotation[isoWeekday(date)];
 }
 
+/** Gena tsom with fish (D731): every day is a fasting day; four menus across the week. */
+export const GENA_MENU_BY_WEEKDAY: Record<number, MenuCode> = { 1: "H", 2: "I", 3: "J", 4: "K", 5: "I", 6: "J", 7: "K" };
+
 /**
- * The menu a client eats on a date (D710, D711): on fasting weekdays, F for clients who fast and eat fish,
- * G (tofu and soy) for those who don't; otherwise the rotation.
+ * The menu a client eats on a date (D710, D711, D731): a Gena client gets the Gena menu of that weekday every day;
+ * on fasting weekdays, F for clients who fast and eat fish, G (tofu and soy) for those who don't; otherwise the rotation.
  */
 export function menuForClient(date: DateStr, fasting: FastingPref | undefined, s: ScheduleSettings): MenuCode {
+  if (fasting === "gena_fish") return GENA_MENU_BY_WEEKDAY[isoWeekday(date)]!;
   if (fasting && fasting !== "none" && (s.fastingWeekdays ?? []).includes(isoWeekday(date))) return fasting === "with_fish" ? "F" : "G";
   return menuForDate(date, s);
 }
 
-/** Where an empty slot borrows its meal from: G → F → the day's rotation menu; F → rotation. */
+/** Where an empty slot borrows its meal from: G and the Gena menus → F → the day's rotation menu; F → rotation. */
 export function menuFallbacks(menu: MenuCode, rotationMenu: MenuCode): MenuCode[] {
-  if (menu === "G") return ["F", rotationMenu];
+  if (menu === "G" || menu === "H" || menu === "I" || menu === "J" || menu === "K") return ["F", rotationMenu];
   if (menu === "F") return [rotationMenu];
   return [];
 }

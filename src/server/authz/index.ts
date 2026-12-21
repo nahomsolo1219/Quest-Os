@@ -86,6 +86,8 @@ export const PERMISSIONS = {
   "subscriptions.read": [O, OP, N],
   "subscriptions.write": [O, OP],
   "discounts.apply": [O],
+  // cook for a client on chosen days after the cutoff, already paid outside the app (D731)
+  "orders.cookDays": [O],
   "pauses.write": [O, OP],
   "subscriptions.readOwn": [CL],
   "pauses.requestOwn": [CL],

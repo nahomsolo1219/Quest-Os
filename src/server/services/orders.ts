@@ -15,6 +15,10 @@ import { loadClientPlanInputs, withDelivery } from "./client-plan";
 import { loadMenuData } from "./menu-data";
 import { loadSettings } from "./settings";
 import { applyOpenCredit, generateInvoicesForSubscription, takeDaysOffInvoice, voidInvoice } from "./billing";
+import { assertCan } from "@/server/authz";
+import { isServiceDay } from "@/domain/schedule";
+import { writeAudit } from "./audit";
+import { ServiceError, type Ctx } from "./context";
 
 type Snapshot = { db: DbOrTx; now: Date };
 
@@ -307,6 +311,80 @@ export async function lockQuickStarts({ db, now }: Snapshot) {
     await ensureDrops(db, startDate, periodEnd);
   }
   return summary;
+}
+
+/**
+ * Owner: cook for a client on chosen days even though the lock for them has passed (D731). For meals already paid
+ * for outside the app. The days go on the production sheet, packing list and delivery list at once, with the
+ * client's own menu (fasting, Gena), size and staff-set swaps. A zero "paid" adjustment invoice covers the days so
+ * no later lock bills them again. Never a past day; only days inside the client's plan.
+ */
+export async function cookForClientOnDays(ctx: Ctx, input: { clientId: string; dates: DateStr[]; reason: string }) {
+  assertCan(ctx.actor, "orders.cookDays");
+  const reason = input.reason.trim();
+  if (reason.length < 3) throw new ServiceError("Say why these days are added.");
+  const dates = [...new Set(input.dates)].sort();
+  if (dates.length === 0 || dates.length > 14) throw new ServiceError("Choose between 1 and 14 days.");
+  const [data, settings] = await Promise.all([loadMenuData(ctx.db), loadSettings(ctx.db)]);
+  const today = addisDate(ctx.now);
+  if (dates[0]! < today) throw new ServiceError("A day that has passed cannot be added.");
+  if (dates.some((d) => !isServiceDay(d, settings.schedule))) throw new ServiceError("One of those days is not a service day.");
+  const first = dates[0]!, last = dates[dates.length - 1]!;
+  const result = await ctx.db.transaction(async (tx) => {
+    const subs = await tx.select().from(subscriptions).where(and(eq(subscriptions.clientId, input.clientId), inArray(subscriptions.status, ["active", "paused", "pending_payment"]))).for("update");
+    const sub = subs.find((x) => x.startDate <= first && x.endDate >= last) ?? null;
+    if (!sub) throw new ServiceError("Those days are outside the client's plan. Set the plan's last day first.");
+    const already = await tx.select({ d: orderDays.serviceDate }).from(orderDays).where(and(eq(orderDays.clientId, input.clientId), inArray(orderDays.serviceDate, dates)));
+    const fresh = dates.filter((d) => !already.some((a) => a.d === d));
+    if (fresh.length === 0) throw new ServiceError("Those days are already on the production sheet.");
+    let meals = 0;
+    const byWeek = new Map<DateStr, DateStr[]>();
+    for (const d of fresh) byWeek.set(weekStartOf(d), [...(byWeek.get(weekStartOf(d)) ?? []), d]);
+    for (const [week, wdates] of byWeek) {
+      const plan = (await loadClientPlanInputs(tx, [input.clientId], week)).get(input.clientId);
+      if (!plan) throw new ServiceError("This client has no nutrition profile yet. Set one first.");
+      const mealDates: MealDate[] = mealDatesBetween(wdates[0]!, wdates[wdates.length - 1]!, settings.schedule).filter((md) => wdates.includes(md.serviceDate));
+      const days = buildOrderDays(withDelivery(plan, sub.deliveryOption), mealDates, data, { schedule: settings.schedule, pricing: settings.pricing, roundGramsTo: settings.nutrition.roundGramsTo });
+      let { row } = await upsertWeeklyOrder(tx, { clientId: input.clientId, subscriptionId: sub.id, weekStart: week, profile: plan.profile,
+        status: "locked", isQuickStart: false, lockedAt: ctx.now, deliveryOption: sub.deliveryOption, isDemo: sub.isDemo });
+      if (row.status !== "locked") {
+        [row] = await tx.update(weeklyOrders).set({ status: "locked", subscriptionId: sub.id, skipReason: null, lockedAt: ctx.now,
+          deliveryOption: sub.deliveryOption, profile: plan.profile }).where(eq(weeklyOrders.id, row.id)).returning();
+      }
+      meals += await insertOrderDays(tx, row.id, input.clientId, plan.profile, days, false, plan.kitchenNotes ?? [], sub.deliveryOption);
+    }
+    // Already paid outside the app: the days come off any unpaid invoice that asked for them, and a zero invoice
+    // marked paid covers them, so no later lock bills them again.
+    const overlapping = await tx.select().from(invoices).where(and(eq(invoices.subscriptionId, sub.id), ne(invoices.status, "void"),
+      lte(invoices.periodStart, last), gte(invoices.periodEnd, first))).for("update");
+    for (const inv of overlapping) {
+      if (inv.status !== "issued") continue;
+      await takeDaysOffInvoice(tx, inv, fresh.filter((d) => d >= inv.periodStart && d <= inv.periodEnd).length, "days cooked as already paid");
+    }
+    const paidCover = overlapping.some((i) => i.status === "paid" && i.periodStart <= first && i.periodEnd >= last);
+    if (!paidCover) {
+      await tx.insert(invoices).values({ clientId: input.clientId, subscriptionId: sub.id, kind: "adjustment", periodStart: fresh[0]!, periodEnd: fresh[fresh.length - 1]!,
+        serviceDays: fresh.length, amountBirr: 0, creditAppliedBirr: 0, status: "paid", dueAt: ctx.now, isDemo: sub.isDemo });
+    }
+    if (sub.status === "pending_payment") await tx.update(subscriptions).set({ status: "active" }).where(eq(subscriptions.id, sub.id));
+    await writeAudit(tx, ctx.actor, { action: "orders.cook_days", entity: "clients", entityId: input.clientId, after: { dates: fresh, meals }, reason });
+    return { dates: fresh, meals };
+  });
+  await ensureDrops(ctx.db, first, last);
+  return result;
+}
+
+/** The next days inside a client's plan and whether each is already on the production sheet (for the owner's cook-days form). */
+export async function cookableDays(ctx: Ctx, clientId: string, planStart: DateStr, planEnd: DateStr) {
+  assertCan(ctx.actor, "orders.cookDays");
+  const settings = await loadSettings(ctx.db);
+  const today = addisDate(ctx.now);
+  const from = planStart > today ? planStart : today;
+  const to = planEnd < addDays(today, 13) ? planEnd : addDays(today, 13);
+  if (to < from) return [];
+  const on = new Set((await ctx.db.select({ d: orderDays.serviceDate }).from(orderDays)
+    .where(and(eq(orderDays.clientId, clientId), gte(orderDays.serviceDate, from), lte(orderDays.serviceDate, to)))).map((r) => r.d));
+  return serviceDaysBetween(from, to, settings.schedule).map((date) => ({ date, onSheet: on.has(date) }));
 }
 
 /** Unpaid quick-start sign-ups with no receipt are cancelled after this long, releasing their capacity. */
