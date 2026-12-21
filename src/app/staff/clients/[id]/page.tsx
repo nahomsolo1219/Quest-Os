@@ -14,13 +14,13 @@ import { ClientProfileForm } from "@/components/ops/client-profile-form";
 import { AddSwap } from "@/components/nutrition/add-swap";
 import { NotesForm } from "@/components/ops/notes-form";
 import { RemoveLeadButton } from "@/components/ops/remove-lead";
-import { StaffPaymentForm, DiscountForm, LastDayForm, PauseForm, RenewButton, RepriceForm } from "@/components/ops/plan-actions";
+import { AdjustCreditForm, StaffPaymentForm, UseCreditButton, DiscountForm, LastDayForm, PauseForm, RenewButton, RepriceForm } from "@/components/ops/plan-actions";
 import { DELIVERY_LABEL, INVOICE_KIND_LABEL, METHOD_LABEL, SLOT_LABEL, SOURCE_LABEL, SUB_STATUS_LABEL, WEEKDAY_LABEL } from "@/components/ops/labels";
 import { can } from "@/server/authz";
 import { requirePageActor, serviceCtx } from "@/server/session";
 import { getClientDetail, listAreas } from "@/server/services/clients";
 import { swapRuleOptions } from "@/server/services/nutrition";
-import { receiptUrl } from "@/server/services/billing";
+import { listClientCredits, receiptUrl } from "@/server/services/billing";
 import { ServiceError } from "@/server/services/context";
 import { formatBirr } from "@/domain/money";
 import { formatEthiopianPhone } from "@/domain/phone";
@@ -61,6 +61,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
   const sub = d.subscription;
   const today = addisDate(ctx.now);
   const isOwner = can(actor, "discounts.apply");
+  const credit = d.canMoney ? await listClientCredits(ctx, d.client.id) : null;
   const receipts = new Map<string, string>();
   for (const inv of d.invoices) for (const p of inv.payments) if (p.receiptKey) receipts.set(p.id, await receiptUrl(ctx, p.receiptKey));
   const pauseWeeks = Array.from({ length: 8 }, (_, i) => addDays(d.changeEffectiveWeek, 7 * i)).map((w) => ({ value: w, label: `Week of ${formatDate(w, "long")}` }));
@@ -257,6 +258,24 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
 
         {d.canMoney ? (
           <TabsContent value="payments" className="mt-2 space-y-3">
+            {credit && (credit.balanceBirr !== 0 || can(actor, "discounts.apply")) ? (
+              <Card>
+                <CardContent className="space-y-3 pt-6">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div><p className="font-semibold">{S.creditTitle}</p><p className="text-sm text-muted-foreground">{S.creditHelp}</p></div>
+                    <span className="stat-number text-lg">{formatBirr(credit.balanceBirr)}</span>
+                  </div>
+                  {credit.rows.length ? (
+                    <ul className="divide-y rounded-lg border bg-card text-sm">
+                      {credit.rows.map((r) => <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 p-2"><span>{r.reason} · {formatAddisDateTime(r.createdAt)}</span><span className="font-medium">{formatBirr(r.amountBirr)}</span></li>)}
+                    </ul>
+                  ) : null}
+                  {can(actor, "discounts.apply") ? (
+                    <div className="space-y-2 border-t pt-3"><p className="text-sm font-medium">{S.creditAdjustTitle}</p><p className="text-sm text-muted-foreground">{S.creditAdjustHelp}</p><AdjustCreditForm clientId={d.client.id} /></div>
+                  ) : null}
+                </CardContent>
+              </Card>
+            ) : null}
             {d.invoices.length === 0 ? <EmptyState title={S.invoicesEmpty} /> : d.invoices.map((inv) => (
               <Card key={inv.id}>
                 <CardContent className="space-y-3 pt-6">
@@ -282,7 +301,10 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
                     </ul>
                   ) : null}
                   {inv.status === "issued" && can(actor, "payments.confirm") && !inv.payments.some((p) => p.status === "submitted") ? (
-                    <StaffPaymentForm invoiceId={inv.id} amountLabel={formatBirr(inv.amountBirr)} />
+                    <div className="space-y-3">
+                      {credit && credit.balanceBirr > 0 ? <UseCreditButton invoiceId={inv.id} label={`${S.creditUse} · ${formatBirr(Math.min(credit.balanceBirr, inv.amountBirr))}`} /> : null}
+                      <StaffPaymentForm invoiceId={inv.id} amountLabel={formatBirr(inv.amountBirr)} />
+                    </div>
                   ) : null}
                 </CardContent>
               </Card>

@@ -11,6 +11,7 @@ import {
 } from "@/server/services/clients";
 import { onboardingQuote, recordCashPayment, recordStaffPayment } from "@/server/services/ops";
 import { recordQuote } from "@/server/services/quotes";
+import { adjustCredit, payInvoiceFromCredit } from "@/server/services/billing";
 import { applyDiscount, createSubscription, pausePlan, renewPlan, repricePlan, setPlanLastDay } from "@/server/services/subscriptions";
 import { S, W } from "./strings";
 
@@ -115,6 +116,20 @@ export async function staffPaymentAction(formData: FormData) {
   const input = { invoiceId: formData.get("invoiceId"), method: formData.get("method"), reference: String(formData.get("reference") ?? ""),
     receipt: receipt instanceof File && receipt.size > 0 ? receipt : null };
   return runAction(staffPaymentSchema, input, (ctx, d) => recordStaffPayment(ctx, { ...d, reference: d.reference || undefined }).then(() => undefined), S.paymentRecorded);
+}
+
+const payFromCreditSchema = z.object({ invoiceId: uuid });
+export async function payFromCreditAction(input: z.input<typeof payFromCreditSchema>) {
+  const res = await runAction(payFromCreditSchema, input, (ctx, d) => payInvoiceFromCredit(ctx, d.invoiceId));
+  if (res.ok) res.message = S.creditUsed(formatBirr(res.data.appliedBirr), formatBirr(res.data.leftBirr), res.data.leftBirr === 0);
+  return res;
+}
+
+const adjustCreditSchema = z.object({ clientId: uuid, amountBirr: z.number().int("Whole birr only."), reason: z.string().trim().min(3, "Say why.").max(300) });
+export async function adjustCreditAction(input: z.input<typeof adjustCreditSchema>) {
+  const res = await runAction(adjustCreditSchema, input, (ctx, d) => adjustCredit(ctx, d));
+  if (res.ok) res.message = S.creditAdjusted(formatBirr(res.data.balanceBirr));
+  return res;
 }
 
 export async function provisionalProfileAction(input: z.input<typeof clientOnly>) {

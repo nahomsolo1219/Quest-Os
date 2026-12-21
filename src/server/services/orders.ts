@@ -14,7 +14,7 @@ import type { DateStr, DeliveryOption, Profile } from "@/domain/types";
 import { loadClientPlanInputs, withDelivery } from "./client-plan";
 import { loadMenuData } from "./menu-data";
 import { loadSettings } from "./settings";
-import { generateInvoicesForSubscription, takeDaysOffInvoice, voidInvoice } from "./billing";
+import { applyOpenCredit, generateInvoicesForSubscription, takeDaysOffInvoice, voidInvoice } from "./billing";
 
 type Snapshot = { db: DbOrTx; now: Date };
 
@@ -247,6 +247,9 @@ export async function lockQuickStarts({ db, now }: Snapshot) {
         if (!paid) {
           await tx.update(invoices).set({ periodStart: plan.startDate, periodEnd: plan.periodEnd, serviceDays: plan.serviceDays, amountBirr: newAmount, dueAt: plan.lockAt })
             .where(eq(invoices.id, qsInv.id));
+          // money already paid on a regular invoice that the move just cancelled pays for the quick start itself,
+          // so a client who paid is cooked for and never left with credit and nothing on the sheet (D730)
+          await applyOpenCredit(tx, qsInv.id);
         } else {
           await tx.update(invoices).set({ periodStart: plan.startDate, periodEnd: plan.periodEnd, serviceDays: plan.serviceDays }).where(eq(invoices.id, qsInv.id));
           const diff = freshInv.amountBirr - newAmount;
