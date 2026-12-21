@@ -93,6 +93,80 @@ export async function voidInvoice(db: DbOrTx, invoiceId: string, reason: string)
 }
 
 
+/**
+ * Uses a client's open credit on an invoice that is still waiting for payment (D730). Positive credit only; the
+ * invoice becomes paid when nothing is left to pay, and a pending plan becomes active like any other payment.
+ * Call inside a transaction, with the plan row locked when a lock or a payment may run at the same time.
+ */
+export async function applyOpenCredit(tx: DbOrTx, invoiceId: string): Promise<number> {
+  const [inv] = await tx.select().from(invoices).where(eq(invoices.id, invoiceId)).for("update");
+  if (!inv || inv.status !== "issued" || inv.amountBirr <= 0) return 0;
+  const credits = await tx.select().from(accountCredits)
+    .where(and(eq(accountCredits.clientId, inv.clientId), isNull(accountCredits.appliedInvoiceId))).for("update");
+  const credit = credits.reduce((n, c) => n + c.amountBirr, 0);
+  if (credit <= 0) return 0;
+  const apply = Math.min(credit, inv.amountBirr);
+  await tx.update(invoices).set({ amountBirr: inv.amountBirr - apply, creditAppliedBirr: inv.creditAppliedBirr + apply,
+    ...(inv.amountBirr - apply === 0 ? { status: "paid" as const } : {}) }).where(eq(invoices.id, inv.id));
+  await tx.update(accountCredits).set({ appliedInvoiceId: inv.id }).where(inArray(accountCredits.id, credits.map((c) => c.id)));
+  if (credit - apply !== 0) await tx.insert(accountCredits).values({ clientId: inv.clientId, amountBirr: credit - apply, reason: "Remaining credit carried forward" });
+  if (inv.amountBirr - apply === 0) {
+    const [sub] = await tx.select().from(subscriptions).where(eq(subscriptions.id, inv.subscriptionId));
+    if (sub?.status === "pending_payment") {
+      await tx.update(subscriptions).set({ status: "active" }).where(eq(subscriptions.id, sub.id));
+      await tx.update(clients).set({ status: "active" }).where(and(eq(clients.id, sub.clientId), inArray(clients.status, ["lead", "ended"])));
+    }
+  }
+  return apply;
+}
+
+/** A client's open credit and where it came from (staff with money access). */
+export async function listClientCredits(ctx: Ctx, clientId: string) {
+  assertCan(ctx.actor, "invoices.read");
+  const rows = await ctx.db.select().from(accountCredits)
+    .where(and(eq(accountCredits.clientId, clientId), isNull(accountCredits.appliedInvoiceId))).orderBy(desc(accountCredits.createdAt));
+  return { balanceBirr: rows.reduce((n, r) => n + r.amountBirr, 0), rows: rows.map((r) => ({ id: r.id, amountBirr: r.amountBirr, reason: r.reason, createdAt: r.createdAt })) };
+}
+
+/** Staff: pay an open invoice, or part of it, from the client's credit (D730). */
+export async function payInvoiceFromCredit(ctx: Ctx, invoiceId: string) {
+  assertCan(ctx.actor, "payments.confirm");
+  return ctx.db.transaction(async (tx) => {
+    const [ref] = await tx.select({ subscriptionId: invoices.subscriptionId, clientId: invoices.clientId }).from(invoices).where(eq(invoices.id, invoiceId));
+    if (!ref) throw new ServiceError("That invoice was not found.");
+    await tx.select({ id: subscriptions.id }).from(subscriptions).where(eq(subscriptions.id, ref.subscriptionId)).for("update");
+    const [before] = await tx.select().from(invoices).where(eq(invoices.id, invoiceId));
+    if (before.status !== "issued") throw new ServiceError("Only an invoice that is waiting for payment can take credit.");
+    const applied = await applyOpenCredit(tx, invoiceId);
+    if (applied <= 0) throw new ServiceError("This client has no credit to use.");
+    await writeAudit(tx, ctx.actor, { action: "credit.use", entity: "invoices", entityId: invoiceId,
+      before: { amountBirr: before.amountBirr }, after: { amountBirr: before.amountBirr - applied, creditUsedBirr: applied } });
+    return { appliedBirr: applied, leftBirr: before.amountBirr - applied };
+  });
+}
+
+/**
+ * Owner: correct a client's credit by hand, with a reason (D730). A negative amount takes credit away, for example
+ * when the money was already used for meals served outside the app. The balance cannot go below zero this way.
+ */
+export async function adjustCredit(ctx: Ctx, input: { clientId: string; amountBirr: number; reason: string }) {
+  assertCan(ctx.actor, "discounts.apply");
+  const reason = input.reason.trim();
+  if (!Number.isInteger(input.amountBirr) || input.amountBirr === 0) throw new ServiceError("Enter whole birr, not zero.");
+  if (reason.length < 3) throw new ServiceError("Say why the credit is changed.");
+  return ctx.db.transaction(async (tx) => {
+    await tx.select({ id: clients.id }).from(clients).where(eq(clients.id, input.clientId)).for("update");
+    const open = await tx.select().from(accountCredits)
+      .where(and(eq(accountCredits.clientId, input.clientId), isNull(accountCredits.appliedInvoiceId))).for("update");
+    const balance = open.reduce((n, c) => n + c.amountBirr, 0);
+    if (balance + input.amountBirr < 0) throw new ServiceError(`The client only has ${formatBirr(Math.max(0, balance))} of credit.`);
+    await tx.insert(accountCredits).values({ clientId: input.clientId, amountBirr: input.amountBirr, reason: `Owner correction: ${reason}` });
+    await writeAudit(tx, ctx.actor, { action: "credit.adjust", entity: "clients", entityId: input.clientId,
+      before: { creditBirr: balance }, after: { creditBirr: balance + input.amountBirr }, reason });
+    return { balanceBirr: balance + input.amountBirr };
+  });
+}
+
 /** A client's invoices with payments (staff or the client). */
 export async function listClientInvoices(ctx: Ctx, clientId: string) {
   assertCanForClient(ctx.actor, clientId, "invoices.read", "invoices.readOwn");

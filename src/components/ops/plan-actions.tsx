@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { cashPaymentAction, discountAction, lastDayAction, pauseAction, renewAction, repriceAction, staffPaymentAction } from "@/app/staff/clients/actions";
+import { adjustCreditAction, cashPaymentAction, discountAction, lastDayAction, pauseAction, renewAction, repriceAction, staffPaymentAction, payFromCreditAction } from "@/app/staff/clients/actions";
 import { S } from "@/app/staff/clients/strings";
 import { useAction } from "./use-action";
 
@@ -138,6 +138,34 @@ export function StaffPaymentForm({ invoiceId, amountLabel }: { invoiceId: string
       ) : null}
       {error ? <p className="text-sm font-medium text-danger">{error}</p> : null}
       <Button type="submit" className="h-11" disabled={pending}>{S.recordPayment} · {amountLabel}</Button>
+    </form>
+  );
+}
+
+export function UseCreditButton({ invoiceId, label }: { invoiceId: string; label: string }) {
+  const { run, pending } = useAction();
+  return <Button type="button" variant="outline" className="h-11" disabled={pending} onClick={() => run(() => payFromCreditAction({ invoiceId }))}>{label}</Button>;
+}
+
+export function AdjustCreditForm({ clientId }: { clientId: string }) {
+  const { run, pending } = useAction();
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const n = Number(amount);
+  const ok = amount.trim() !== "" && Number.isInteger(n) && n !== 0 && reason.trim().length >= 3;
+  return (
+    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(() => adjustCreditAction({ clientId, amountBirr: n, reason }), { onDone: () => { setAmount(""); setReason(""); } }); }}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="credit-amount">{S.creditAmount}</Label>
+          <Input id="credit-amount" className="h-11" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="credit-reason">{S.creditReason}</Label>
+          <Input id="credit-reason" className="h-11" value={reason} onChange={(e) => setReason(e.target.value)} />
+        </div>
+      </div>
+      <Button type="submit" variant="outline" className="h-11" disabled={pending || !ok}>{S.creditSave}</Button>
     </form>
   );
 }

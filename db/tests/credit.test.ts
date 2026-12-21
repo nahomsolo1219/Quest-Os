@@ -1,0 +1,99 @@
+// Credit a client already paid is put to work (D730): a moved quick start is paid from it, staff can pay an invoice
+// from it, and the owner can correct it with a reason.
+import { afterAll, describe, expect, it } from "vitest";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import * as s from "../schema";
+import { ForbiddenError, type Actor } from "../../src/server/authz";
+import { runJob } from "../../src/server/jobs";
+import { adjustCredit, confirmPayment, listClientCredits, payInvoiceFromCredit, submitPayment } from "../../src/server/services/billing";
+import { createSubscription } from "../../src/server/services/subscriptions";
+import { inRollback, testDb } from "./helpers";
+
+const { db, sql: conn } = testDb();
+afterAll(() => conn.end({ timeout: 5 }));
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+const at = (iso: string) => new Date(iso);
+async function staff(tx: Tx, email: string): Promise<Actor> {
+  const [u] = await tx.select().from(s.user).where(eq(s.user.email, email));
+  return { userId: u.id, roles: u.roles, clientId: null, name: u.name };
+}
+async function openCredit(tx: Tx, clientId: string) {
+  const rows = await tx.select().from(s.accountCredits).where(and(eq(s.accountCredits.clientId, clientId), isNull(s.accountCredits.appliedInvoiceId)));
+  return rows.reduce((n, r) => n + r.amountBirr, 0);
+}
+async function lead(tx: Tx, phone: string) {
+  await tx.update(s.ingredients).set({ costPerUnitBirr: sql`case when ${s.ingredients.purchaseUnit} = 'piece' then 15 else 400 end` });
+  const [c] = await tx.insert(s.clients).values({ firstName: "Paid", lastName: "Wrong", phone, status: "lead", sex: "male", age: 30, weightG: 80000,
+    heightCm: 180, activity: "moderate", goal: "lean" }).returning();
+  await tx.insert(s.nutritionProfiles).values({ clientId: c.id, bmr: 1780, tdee: 2759, suggestedKcal: 2207, suggestedSize: "M", suggestedProteinG: 158,
+    suggestedCarbG: 210, suggestedFatG: 70, kcalTarget: 2100, size: "M", goal: "lean", proteinG: 158, carbG: 210, fatG: 70, provisional: true, isCurrent: true });
+  const [pkg] = await tx.select().from(s.packages).where(eq(s.packages.code, "essential"));
+  return { c, pkg };
+}
+
+describe("credit", () => {
+  it("a client who paid the following week's invoice instead of the quick start is still cooked for after the quick start moves", async () => {
+    await inRollback(db, async (tx) => {
+      const ops = await staff(tx, "nebiyou@questmeals.demo");
+      const { c, pkg } = await lead(tx, "+251955000730");
+      // Tuesday 20 Oct, 20:45 Addis: after the daily lock, so the quick start is Thursday 22 Oct
+      const tueEve = at("2026-10-20T17:45:00Z");
+      const q = await createSubscription({ db: tx, actor: ops, now: tueEve }, { clientId: c.id, packageId: pkg.id, deliveryOption: "pickup", billingPeriod: "weekly", termMonths: 1, start: "quick_start" });
+      expect(q.subscription.startDate).toBe("2026-10-22");
+      const [weekly] = await tx.select().from(s.invoices).where(and(eq(s.invoices.subscriptionId, q.subscription.id), eq(s.invoices.kind, "weekly")));
+      expect(weekly, "the first regular week is billed when the plan is made").toBeDefined();
+      // the cash is recorded on the wrong invoice: next week's, not the quick start
+      const p = await submitPayment({ db: tx, actor: ops, now: tueEve }, { invoiceId: weekly.id, method: "cash" });
+      await confirmPayment({ db: tx, actor: ops, now: tueEve }, p.id);
+      await runJob(tx as never, "daily-quick-start", at("2026-10-21T15:00:05Z")); // Wed: quick start unpaid, not cooked
+      await runJob(tx as never, "daily-quick-start", at("2026-10-22T15:00:05Z")); // Thu: the start has passed, it moves
+      const [qs] = await tx.select().from(s.invoices).where(eq(s.invoices.id, q.invoice.id));
+      const [wk] = await tx.select().from(s.invoices).where(eq(s.invoices.id, weekly.id));
+      expect(wk.status).toBe("void"); // covered by the moved quick start
+      expect(qs.status).not.toBe("void");
+      expect(qs.creditAppliedBirr).toBeGreaterThan(0);
+      // nothing is lost: what he paid is on the quick start or still open credit
+      expect(qs.creditAppliedBirr + (await openCredit(tx, c.id))).toBe(weekly.amountBirr);
+      if (qs.amountBirr === 0) {
+        expect(qs.status).toBe("paid");
+        // the next lock that reaches the new start cooks for him
+        const [sub] = await tx.select().from(s.subscriptions).where(eq(s.subscriptions.id, q.subscription.id));
+        const lock = new Date(`${sub.startDate}T15:00:05Z`); lock.setUTCDate(lock.getUTCDate() - 1);
+        await runJob(tx as never, "daily-quick-start", lock);
+        const days = await tx.select().from(s.orderDays).where(eq(s.orderDays.clientId, c.id));
+        expect(days.length).toBeGreaterThan(0);
+      }
+    });
+  });
+
+  it("staff pay an open invoice from credit; the owner corrects credit with a reason and never below zero", async () => {
+    await inRollback(db, async (tx) => {
+      const ops = await staff(tx, "nebiyou@questmeals.demo");
+      const owner = await staff(tx, "fahim@questmeals.demo");
+      const { c, pkg } = await lead(tx, "+251955000731");
+      const now = at("2026-10-19T07:00:00Z");
+      const q = await createSubscription({ db: tx, actor: ops, now }, { clientId: c.id, packageId: pkg.id, deliveryOption: "pickup", billingPeriod: "weekly", termMonths: 1, start: "quick_start" });
+      await expect(payInvoiceFromCredit({ db: tx, actor: ops, now }, q.invoice.id)).rejects.toThrow(/no credit/);
+      await expect(adjustCredit({ db: tx, actor: ops, now }, { clientId: c.id, amountBirr: 500, reason: "test" })).rejects.toThrow(ForbiddenError);
+      await expect(adjustCredit({ db: tx, actor: owner, now }, { clientId: c.id, amountBirr: -1, reason: "nothing to take" })).rejects.toThrow(/only has/);
+      await adjustCredit({ db: tx, actor: owner, now }, { clientId: c.id, amountBirr: 1000, reason: "Paid 1,000 more in cash than the invoice" });
+      expect((await listClientCredits({ db: tx, actor: ops, now }, c.id)).balanceBirr).toBe(1000);
+      const part = await payInvoiceFromCredit({ db: tx, actor: ops, now }, q.invoice.id);
+      expect(part).toEqual({ appliedBirr: 1000, leftBirr: q.invoice.amountBirr - 1000 });
+      expect(await openCredit(tx, c.id)).toBe(0);
+      await adjustCredit({ db: tx, actor: owner, now }, { clientId: c.id, amountBirr: q.invoice.amountBirr + 300, reason: "Paid ahead" });
+      const rest = await payInvoiceFromCredit({ db: tx, actor: ops, now }, q.invoice.id);
+      expect(rest.leftBirr).toBe(0);
+      const [inv] = await tx.select().from(s.invoices).where(eq(s.invoices.id, q.invoice.id));
+      expect(inv.status).toBe("paid");
+      expect(inv.creditAppliedBirr).toBe(q.invoice.amountBirr);
+      const [sub] = await tx.select().from(s.subscriptions).where(eq(s.subscriptions.id, q.subscription.id));
+      expect(sub.status).toBe("active");
+      expect(await openCredit(tx, c.id)).toBe(1300);
+      await adjustCredit({ db: tx, actor: owner, now }, { clientId: c.id, amountBirr: -1300, reason: "Used for meals served before the app" });
+      expect(await openCredit(tx, c.id)).toBe(0);
+      const audits = await tx.select().from(s.auditLog).where(eq(s.auditLog.entityId, c.id));
+      expect(audits.filter((a) => a.action === "credit.adjust")).toHaveLength(3);
+    });
+  });
+});
