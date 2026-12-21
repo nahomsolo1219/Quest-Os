@@ -5,7 +5,8 @@ import { meals, partIngredients, parts, swapRules } from "@db/schema";
 import { assertCan, can } from "@/server/authz";
 import { mealCodeFor, mealSizeTable, partBaseQty, type MealSizeRow } from "@/domain/menu-builder";
 import { baseMealMacros, roundMacros } from "@/domain/recipes";
-import { MENU_CODES, PART_CATEGORIES, SLOTS, type MenuCode, type PartCategory, type Slot } from "@/domain/types";
+import { GENA_MENU_CODES, MENU_CODES, PART_CATEGORIES, ROTATION_MENU_CODES, SLOTS, type MenuCode, type PartCategory, type Slot } from "@/domain/types";
+import { GENA_MENU_BY_WEEKDAY } from "@/domain/schedule";
 import { writeAudit } from "./audit";
 import { actorUserId, ServiceError, type Ctx } from "./context";
 import { loadMenuData } from "./menu-data";
@@ -36,8 +37,10 @@ export async function menuOverview(ctx: Ctx) {
   const { rotation, serviceDays, fastingWeekdays } = settings.schedule;
   const menus = MENU_CODES.map((menu) => ({
     menu,
-    fasting: menu === "F" || menu === "G",
-    days: menu === "F" || menu === "G"
+    fasting: !(ROTATION_MENU_CODES as readonly string[]).includes(menu),
+    days: (GENA_MENU_CODES as readonly string[]).includes(menu)
+      ? ([1, 2, 3, 4, 5, 6, 7] as const).filter((d) => GENA_MENU_BY_WEEKDAY[d] === menu && serviceDays.includes(d)).map((d) => WEEKDAY[d]!)
+      : menu === "F" || menu === "G"
       ? (fastingWeekdays ?? []).filter((d) => serviceDays.includes(d)).map((d) => WEEKDAY[d]!)
       : ([1, 2, 3, 4, 5, 6, 7] as const).filter((d) => rotation[d] === menu && serviceDays.includes(d)).map((d) => WEEKDAY[d]!),
     slots: SLOTS.map((slot) => {

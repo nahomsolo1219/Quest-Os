@@ -11,6 +11,7 @@ import {
 } from "@/server/services/clients";
 import { onboardingQuote, recordCashPayment, recordStaffPayment } from "@/server/services/ops";
 import { recordQuote } from "@/server/services/quotes";
+import { cookForClientOnDays } from "@/server/services/orders";
 import { adjustCredit, payInvoiceFromCredit } from "@/server/services/billing";
 import { applyDiscount, createSubscription, pausePlan, renewPlan, repricePlan, setPlanLastDay } from "@/server/services/subscriptions";
 import { S, W } from "./strings";
@@ -129,6 +130,13 @@ const adjustCreditSchema = z.object({ clientId: uuid, amountBirr: z.number().int
 export async function adjustCreditAction(input: z.input<typeof adjustCreditSchema>) {
   const res = await runAction(adjustCreditSchema, input, (ctx, d) => adjustCredit(ctx, d));
   if (res.ok) res.message = S.creditAdjusted(formatBirr(res.data.balanceBirr));
+  return res;
+}
+
+const cookDaysSchema = z.object({ clientId: uuid, dates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).min(1, "Choose at least one day.").max(14), reason: z.string().trim().min(3, "Say why.").max(300) });
+export async function cookDaysAction(input: z.input<typeof cookDaysSchema>) {
+  const res = await runAction(cookDaysSchema, input, (ctx, d) => cookForClientOnDays(ctx, d));
+  if (res.ok) res.message = S.cookDaysDone(res.data.dates.length, res.data.meals);
   return res;
 }
 

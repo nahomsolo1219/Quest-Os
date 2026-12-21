@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { adjustCreditAction, cashPaymentAction, discountAction, lastDayAction, pauseAction, renewAction, repriceAction, staffPaymentAction, payFromCreditAction } from "@/app/staff/clients/actions";
+import { adjustCreditAction, cashPaymentAction, cookDaysAction, discountAction, lastDayAction, pauseAction, renewAction, repriceAction, staffPaymentAction, payFromCreditAction } from "@/app/staff/clients/actions";
 import { S } from "@/app/staff/clients/strings";
 import { useAction } from "./use-action";
 
@@ -166,6 +166,30 @@ export function AdjustCreditForm({ clientId }: { clientId: string }) {
         </div>
       </div>
       <Button type="submit" variant="outline" className="h-11" disabled={pending || !ok}>{S.creditSave}</Button>
+    </form>
+  );
+}
+
+export function CookDaysForm({ clientId, days }: { clientId: string; days: { date: string; label: string; onSheet: boolean }[] }) {
+  const { run, pending } = useAction();
+  const [picked, setPicked] = useState<string[]>([]);
+  const [reason, setReason] = useState("");
+  const toggle = (d: string) => setPicked((p) => (p.includes(d) ? p.filter((x) => x !== d) : [...p, d]));
+  return (
+    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(() => cookDaysAction({ clientId, dates: picked, reason }), { onDone: () => { setPicked([]); setReason(""); } }); }}>
+      <div className="flex flex-wrap gap-2">
+        {days.map((d) => (
+          <label key={d.date} className={`flex h-11 items-center gap-2 rounded-md border px-3 text-sm ${d.onSheet ? "opacity-50" : "bg-card"}`}>
+            <input type="checkbox" disabled={d.onSheet} checked={picked.includes(d.date)} onChange={() => toggle(d.date)} />
+            {d.label}{d.onSheet ? " ✓" : ""}
+          </label>
+        ))}
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="cook-reason">{S.creditReason}</Label>
+        <Input id="cook-reason" className="h-11" value={reason} onChange={(e) => setReason(e.target.value)} />
+      </div>
+      <Button type="submit" variant="outline" className="h-11" disabled={pending || picked.length === 0 || reason.trim().length < 3}>{S.cookDaysSave}</Button>
     </form>
   );
 }
