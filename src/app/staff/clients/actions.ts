@@ -5,11 +5,11 @@ import { runAction } from "@/server/actions";
 import { formatBirr } from "@/domain/money";
 import { formatDate } from "@/domain/time";
 import { normalizeEthiopianPhone } from "@/domain/phone";
-import { ACTIVITIES, BILLING_PERIODS, DELIVERY_OPTIONS, FASTING_PREFS, GOALS, LEAD_SOURCES, SEXES } from "@/domain/types";
+import { ACTIVITIES, BILLING_PERIODS, DELIVERY_OPTIONS, FASTING_PREFS, GOALS, LEAD_SOURCES, PAYMENT_METHODS, SEXES } from "@/domain/types";
 import {
   createClientAccount, createLead, ensureProvisionalProfile, removeLead, resetClientPassword, updateClient,
 } from "@/server/services/clients";
-import { onboardingQuote, recordCashPayment } from "@/server/services/ops";
+import { onboardingQuote, recordCashPayment, recordStaffPayment } from "@/server/services/ops";
 import { recordQuote } from "@/server/services/quotes";
 import { applyDiscount, createSubscription, pausePlan, renewPlan, repricePlan, setPlanLastDay } from "@/server/services/subscriptions";
 import { S, W } from "./strings";
@@ -107,6 +107,14 @@ export async function repriceAction(input: z.input<typeof repriceSchema>) {
 const cashSchema = z.object({ invoiceId: uuid, reference: z.string().max(100).optional() });
 export async function cashPaymentAction(input: z.input<typeof cashSchema>) {
   return runAction(cashSchema, input, (ctx, d) => recordCashPayment(ctx, d), S.cashRecorded);
+}
+
+const staffPaymentSchema = z.object({ invoiceId: uuid, method: z.enum(PAYMENT_METHODS, "Choose how they paid."), reference: z.string().max(100), receipt: z.instanceof(File).nullable() });
+export async function staffPaymentAction(formData: FormData) {
+  const receipt = formData.get("receipt");
+  const input = { invoiceId: formData.get("invoiceId"), method: formData.get("method"), reference: String(formData.get("reference") ?? ""),
+    receipt: receipt instanceof File && receipt.size > 0 ? receipt : null };
+  return runAction(staffPaymentSchema, input, (ctx, d) => recordStaffPayment(ctx, { ...d, reference: d.reference || undefined }).then(() => undefined), S.paymentRecorded);
 }
 
 export async function provisionalProfileAction(input: z.input<typeof clientOnly>) {

@@ -5,7 +5,7 @@ import { MacroRow, Stat } from "@/components/shell/stat";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { IntakeStep, PlanStep, ProvisionalButton } from "@/components/ops/onboard-steps";
-import { CashPaymentForm } from "@/components/ops/plan-actions";
+import { StaffPaymentForm } from "@/components/ops/plan-actions";
 import { InvoiceBadge, ToneBadge } from "@/components/ops/badges";
 import { DELIVERY_LABEL, INVOICE_KIND_LABEL } from "@/components/ops/labels";
 import { quotesForClient } from "@/server/services/quotes";
@@ -157,7 +157,7 @@ export default async function OnboardPage({ params, searchParams }: { params: Pr
         </div>
         <p className="flex items-center gap-2 text-sm">{INVOICE_KIND_LABEL[firstInvoice.kind]} invoice · {firstInvoice.serviceDays} service days <InvoiceBadge status={firstInvoice.status} /></p>
         {firstInvoice.status === "issued" && !firstInvoice.payments.some((p) => p.status === "submitted") ? (
-          <CashPaymentForm invoiceId={firstInvoice.id} amountLabel={formatBirr(firstInvoice.amountBirr)} />
+          <StaffPaymentForm invoiceId={firstInvoice.id} amountLabel={formatBirr(firstInvoice.amountBirr)} />
         ) : null}
         <Button asChild variant="outline" className="h-11"><Link href={`/staff/clients/${c.id}?tab=payments`}>{W.done}</Link></Button>
       </div>

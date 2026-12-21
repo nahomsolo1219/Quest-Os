@@ -14,7 +14,7 @@ import { ClientProfileForm } from "@/components/ops/client-profile-form";
 import { AddSwap } from "@/components/nutrition/add-swap";
 import { NotesForm } from "@/components/ops/notes-form";
 import { RemoveLeadButton } from "@/components/ops/remove-lead";
-import { CashPaymentForm, DiscountForm, LastDayForm, PauseForm, RenewButton, RepriceForm } from "@/components/ops/plan-actions";
+import { StaffPaymentForm, DiscountForm, LastDayForm, PauseForm, RenewButton, RepriceForm } from "@/components/ops/plan-actions";
 import { DELIVERY_LABEL, INVOICE_KIND_LABEL, METHOD_LABEL, SLOT_LABEL, SOURCE_LABEL, SUB_STATUS_LABEL, WEEKDAY_LABEL } from "@/components/ops/labels";
 import { can } from "@/server/authz";
 import { requirePageActor, serviceCtx } from "@/server/session";
@@ -282,7 +282,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
                     </ul>
                   ) : null}
                   {inv.status === "issued" && can(actor, "payments.confirm") && !inv.payments.some((p) => p.status === "submitted") ? (
-                    <CashPaymentForm invoiceId={inv.id} amountLabel={formatBirr(inv.amountBirr)} />
+                    <StaffPaymentForm invoiceId={inv.id} amountLabel={formatBirr(inv.amountBirr)} />
                   ) : null}
                 </CardContent>
               </Card>
