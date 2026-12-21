@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { cashPaymentAction, discountAction, lastDayAction, pauseAction, renewAction, repriceAction } from "@/app/staff/clients/actions";
+import { cashPaymentAction, discountAction, lastDayAction, pauseAction, renewAction, repriceAction, staffPaymentAction } from "@/app/staff/clients/actions";
 import { S } from "@/app/staff/clients/strings";
 import { useAction } from "./use-action";
 
@@ -96,6 +96,52 @@ export function RepriceForm({ subscriptionId, locked }: { subscriptionId: string
 }
 
 /** Cash at the counter: submits and confirms in one step. */
+/** Staff record a received payment: cash, or a CBE / Telebirr transfer with the receipt photo (D729). */
+export function StaffPaymentForm({ invoiceId, amountLabel }: { invoiceId: string; amountLabel: string }) {
+  const { run, pending } = useAction();
+  const [method, setMethod] = useState("cash");
+  const [reference, setReference] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async () => {
+    setError(null);
+    if (method !== "cash" && !file) { setError(S.payReceiptNeeded); return; }
+    const fd = new FormData();
+    fd.set("invoiceId", invoiceId); fd.set("method", method); fd.set("reference", reference);
+    if (file && method !== "cash") {
+      // compressed in the browser like the client's own upload (max 1600 px, about 0.5 MB)
+      const { default: imageCompression } = await import("browser-image-compression");
+      const small = await imageCompression(file, { maxWidthOrHeight: 1600, maxSizeMB: 0.5, useWebWorker: true }).catch(() => file);
+      fd.set("receipt", new File([small], file.name.replace(/\.\w+$/, "") + ".jpg", { type: small.type || "image/jpeg" }));
+    }
+    run(() => staffPaymentAction(fd), { onDone: () => { setReference(""); setFile(null); } });
+  };
+  return (
+    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor={`pay-method-${invoiceId}`}>{S.payMethod}</Label>
+          <select id={`pay-method-${invoiceId}`} className="h-11 w-full rounded-md border bg-card px-3 text-sm" value={method} onChange={(e) => setMethod(e.target.value)}>
+            {["cash", "cbe", "telebirr"].map((m) => <option key={m} value={m}>{S.payMethods[m]}</option>)}
+          </select>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor={`pay-ref-${invoiceId}`}>{method === "cash" ? S.cashReference : S.payReference}</Label>
+          <Input id={`pay-ref-${invoiceId}`} className="h-11" value={reference} onChange={(e) => setReference(e.target.value)} />
+        </div>
+      </div>
+      {method !== "cash" ? (
+        <div className="space-y-1.5">
+          <Label htmlFor={`pay-receipt-${invoiceId}`}>{S.payReceipt}</Label>
+          <Input id={`pay-receipt-${invoiceId}`} type="file" accept="image/*" className="h-11 py-2" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        </div>
+      ) : null}
+      {error ? <p className="text-sm font-medium text-danger">{error}</p> : null}
+      <Button type="submit" className="h-11" disabled={pending}>{S.recordPayment} · {amountLabel}</Button>
+    </form>
+  );
+}
+
 export function CashPaymentForm({ invoiceId, amountLabel }: { invoiceId: string; amountLabel: string }) {
   const { run, pending } = useAction();
   const [reference, setReference] = useState("");

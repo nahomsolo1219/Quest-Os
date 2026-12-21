@@ -371,6 +371,17 @@ async function typicalDay(db: Ctx["db"], menu: string) {
 }
 
 /** Cash paid at the counter: submit (method cash, no receipt) and confirm in one step. */
+/**
+ * Staff record a payment they received for a client (D729): cash, or a CBE or Telebirr transfer with a photo of the
+ * receipt. Recorded and confirmed in one step, like the cash button, so a client without the app can still be paid up.
+ */
+export async function recordStaffPayment(ctx: Ctx, input: { invoiceId: string; method: "cash" | "cbe" | "telebirr"; reference?: string; receipt?: File | null }) {
+  assertCan(ctx.actor, "payments.confirm");
+  if (input.method !== "cash" && !input.receipt) throw new ServiceError("Add a photo of the CBE or Telebirr receipt.");
+  const p = await submitPayment(ctx, { invoiceId: input.invoiceId, method: input.method, reference: input.reference, receipt: input.method === "cash" ? null : input.receipt });
+  return confirmPayment(ctx, p.id);
+}
+
 export async function recordCashPayment(ctx: Ctx, input: { invoiceId: string; reference?: string }) {
   assertCan(ctx.actor, "payments.confirm");
   const p = await submitPayment(ctx, { invoiceId: input.invoiceId, method: "cash", reference: input.reference, receipt: null });
