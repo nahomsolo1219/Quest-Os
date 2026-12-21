@@ -89,6 +89,15 @@ export const S = {
   pause: "Pause plan",
   paused: (end: string) => `Plan paused. New end date ${end}.`,
   renew: "Renew for another term",
+  lastDayTitle: "Last day of meals",
+  lastDayIntro: "The kitchen stops cooking for this client after this day. Use it for a trial week, a client who stops early, or an agreed extension. Extra days are still cooked only when paid.",
+  lastDayLabel: "Last day",
+  lastDayReason: "Reason",
+  lastDayReasonHint: "For example: one-week trial",
+  lastDaySave: "Set last day",
+  lastDaySet: (day: string, removed: number, paidAfter: number) =>
+    `Last day set to ${day}.` + (removed ? ` ${removed} locked day${removed === 1 ? "" : "s"} removed from the kitchen list.` : "") +
+    (paidAfter ? ` ${paidAfter} paid day${paidAfter === 1 ? "" : "s"} fall after it and were not refunded; add credit if the client is owed.` : ""),
   renewed: (end: string) => `Plan renewed until ${end}.`,
   reprice: "Re-price from the current formula",
   repriceReason: "Reason (needed while the price is locked)",

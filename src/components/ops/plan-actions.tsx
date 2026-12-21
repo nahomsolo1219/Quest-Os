@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { cashPaymentAction, discountAction, pauseAction, renewAction, repriceAction } from "@/app/staff/clients/actions";
+import { cashPaymentAction, discountAction, lastDayAction, pauseAction, renewAction, repriceAction } from "@/app/staff/clients/actions";
 import { S } from "@/app/staff/clients/strings";
 import { useAction } from "./use-action";
 
@@ -56,6 +56,27 @@ export function PauseForm({ clientId, weeks: weekOptions }: { clientId: string; 
 export function RenewButton({ clientId }: { clientId: string }) {
   const { run, pending } = useAction();
   return <Button variant="outline" className="h-11" disabled={pending} onClick={() => run(() => renewAction({ clientId }))}>{S.renew}</Button>;
+}
+
+export function LastDayForm({ clientId, endDate, minDate }: { clientId: string; endDate: string; minDate: string }) {
+  const { run, pending } = useAction();
+  const [lastDay, setLastDay] = useState(endDate);
+  const [reason, setReason] = useState("");
+  return (
+    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(() => lastDayAction({ clientId, lastDay, reason }), { onDone: () => setReason("") }); }}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="last-day">{S.lastDayLabel}</Label>
+          <Input id="last-day" type="date" min={minDate} className="h-11" value={lastDay} onChange={(e) => setLastDay(e.target.value)} required />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="last-day-reason">{S.lastDayReason}</Label>
+          <Input id="last-day-reason" className="h-11" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={S.lastDayReasonHint} required />
+        </div>
+      </div>
+      <Button type="submit" variant="outline" className="h-11" disabled={pending || !reason.trim()}>{S.lastDaySave}</Button>
+    </form>
+  );
 }
 
 export function RepriceForm({ subscriptionId, locked }: { subscriptionId: string; locked: boolean }) {

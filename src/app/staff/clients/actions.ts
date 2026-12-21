@@ -11,7 +11,7 @@ import {
 } from "@/server/services/clients";
 import { onboardingQuote, recordCashPayment } from "@/server/services/ops";
 import { recordQuote } from "@/server/services/quotes";
-import { applyDiscount, createSubscription, pausePlan, renewPlan, repricePlan } from "@/server/services/subscriptions";
+import { applyDiscount, createSubscription, pausePlan, renewPlan, repricePlan, setPlanLastDay } from "@/server/services/subscriptions";
 import { S, W } from "./strings";
 
 const uuid = z.uuid("Something is missing. Reload the page.");
@@ -87,6 +87,13 @@ const clientOnly = z.object({ clientId: uuid });
 export async function renewAction(input: z.input<typeof clientOnly>) {
   const res = await runAction(clientOnly, input, (ctx, d) => renewPlan(ctx, d.clientId));
   if (res.ok) res.message = S.renewed(formatDate(res.data.endDate, "long"));
+  return res;
+}
+
+const lastDaySchema = z.object({ clientId: uuid, lastDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date."), reason: z.string().trim().min(3, "Say why.").max(300) });
+export async function lastDayAction(input: z.input<typeof lastDaySchema>) {
+  const res = await runAction(lastDaySchema, input, (ctx, d) => setPlanLastDay(ctx, d));
+  if (res.ok) res.message = S.lastDaySet(formatDate(res.data.endDate, "long"), res.data.removedDays, res.data.paidDaysAfter);
   return res;
 }
 

@@ -14,7 +14,7 @@ import { ClientProfileForm } from "@/components/ops/client-profile-form";
 import { AddSwap } from "@/components/nutrition/add-swap";
 import { NotesForm } from "@/components/ops/notes-form";
 import { RemoveLeadButton } from "@/components/ops/remove-lead";
-import { CashPaymentForm, DiscountForm, PauseForm, RenewButton, RepriceForm } from "@/components/ops/plan-actions";
+import { CashPaymentForm, DiscountForm, LastDayForm, PauseForm, RenewButton, RepriceForm } from "@/components/ops/plan-actions";
 import { DELIVERY_LABEL, INVOICE_KIND_LABEL, METHOD_LABEL, SLOT_LABEL, SOURCE_LABEL, SUB_STATUS_LABEL, WEEKDAY_LABEL } from "@/components/ops/labels";
 import { can } from "@/server/authz";
 import { requirePageActor, serviceCtx } from "@/server/session";
@@ -182,6 +182,15 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
                   {d.pauses.length ? <Row label="Pauses">{d.pauses.map((p) => `${formatDate(p.startWeek)} × ${p.weeks} wk`).join(", ")}</Row> : null}
                 </CardContent>
               </Card>
+              {can(actor, "subscriptions.write") && sub.status !== "cancelled" ? (
+                <Card>
+                  <CardHeader><CardTitle>{S.lastDayTitle}</CardTitle></CardHeader>
+                  <CardContent className="space-y-3">
+                    <p className="text-sm text-muted-foreground">{S.lastDayIntro}</p>
+                    <LastDayForm clientId={c.id} endDate={sub.endDate} minDate={today > sub.startDate ? today : sub.startDate} />
+                  </CardContent>
+                </Card>
+              ) : null}
               {can(actor, "subscriptions.write") && ["active", "paused"].includes(sub.status) ? (
                 <div className="grid gap-4 md:grid-cols-2">
                   <Card>

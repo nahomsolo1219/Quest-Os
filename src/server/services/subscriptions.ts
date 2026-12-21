@@ -1,11 +1,11 @@
 // Plans: create (regular or quick start), pause, renew, owner discounts and price changes (modules 5 and 7).
-import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
-import { clients, invoices, nutritionProfiles, packages, pauses, subscriptions, weeklyOrders } from "@db/schema";
+import { and, desc, eq, gt, inArray, ne, sql } from "drizzle-orm";
+import { clients, deliveryDrops, invoices, nutritionProfiles, orderDays, packages, pauses, subscriptions, weeklyOrders } from "@db/schema";
 import type { DbOrTx } from "@db/client";
 import { assertCan, assertCanForClient, can } from "@/server/authz";
 import { profileOf } from "@/domain/nutrition";
 import { priceLockedUntil, quickStartAmount, type PriceBreakdown } from "@/domain/pricing";
-import { nextLockableWeek, quickStartPlan, weekLockedAt, weeklyCutoff } from "@/domain/schedule";
+import { nextLockableWeek, quickStartPlan, serviceDaysBetween, weekLockedAt, weeklyCutoff } from "@/domain/schedule";
 import { applyPause, invoicePeriods, invoiceAmount, pausedServiceDays, renewedEndDate, subscriptionEndDate } from "@/domain/subscriptions";
 import { addDays, addisDate, weekStartOf } from "@/domain/time";
 import type { BillingPeriod, DateStr, DeliveryOption, FastingPref, Slot } from "@/domain/types";
@@ -188,6 +188,58 @@ async function renewPlanLocked(ctx: Ctx, clientId: string) {
   }
   await generateInvoicesForSubscription(ctx.db, sub.id, weekLockedAt(ctx.now, schedule));
   return { endDate };
+}
+
+/**
+ * Set the last day a plan is cooked (D728) — for a trial week, a client who stops early, or an agreed extension.
+ * Owner and operations only; audited with the reason.
+ *  - Earlier than now: meals already locked for days after the last day are removed from the kitchen and delivery
+ *    lists (never today or the past), and those days come off invoices that are not paid yet. Paid invoices are left
+ *    alone: whether the client is owed money back is the owner's call, so the count of paid days is returned.
+ *  - Later than now: the plan runs to the new day and the extra periods are billed. They are still cooked only if
+ *    paid by the cutoff (rule 1), so "extended" never means "cooked for free".
+ * A plan that has already ended can be given a later last day, which makes it active again.
+ */
+export async function setPlanLastDay(ctx: Ctx, input: { clientId: string; lastDay: DateStr; reason: string }) {
+  assertCan(ctx.actor, "subscriptions.write");
+  const reason = input.reason.trim();
+  if (!reason) throw new ServiceError("Say why the last day is changing.");
+  const settings = await loadSettings(ctx.db);
+  const today = addisDate(ctx.now);
+  return ctx.db.transaction(async (tx) => {
+    const current = await currentSubscription(tx, input.clientId);
+    if (!current) throw new ServiceError("This client has no plan.");
+    const [sub] = await tx.select().from(subscriptions).where(eq(subscriptions.id, current.id)).for("update");
+    if (sub.status === "cancelled") throw new ServiceError("This plan was cancelled. Start a new plan instead.");
+    if (input.lastDay < sub.startDate) throw new ServiceError("The last day cannot be before the plan starts.");
+    if (input.lastDay < today) throw new ServiceError("The last day cannot be in the past.");
+    if (input.lastDay === sub.endDate && sub.status !== "ended") throw new ServiceError("That is already the last day.");
+    const shortened = input.lastDay < sub.endDate;
+    let removedDays = 0, unpaidDaysOff = 0, paidDaysAfter = 0;
+    if (shortened) {
+      // never today's or past meals: they are cooked or being cooked
+      const from = input.lastDay > today ? input.lastDay : today;
+      const gone = await tx.delete(orderDays).where(and(eq(orderDays.clientId, sub.clientId), gt(orderDays.serviceDate, from))).returning({ id: orderDays.id });
+      removedDays = gone.length;
+      await tx.delete(deliveryDrops).where(and(eq(deliveryDrops.clientId, sub.clientId), gt(deliveryDrops.dropDate, from), eq(deliveryDrops.status, "pending")));
+      const after = await tx.select().from(invoices).where(and(eq(invoices.subscriptionId, sub.id), ne(invoices.status, "void"), gt(invoices.periodEnd, input.lastDay))).for("update");
+      for (const inv of after) {
+        const start = inv.periodStart > input.lastDay ? inv.periodStart : addDays(input.lastDay, 1);
+        const days = Math.min(inv.serviceDays, serviceDaysBetween(start, inv.periodEnd, settings.schedule).length);
+        if (days <= 0) continue;
+        if (inv.status === "paid") { paidDaysAfter += days; continue; }
+        await takeDaysOffInvoice(tx, inv, days, "days after the plan's last day");
+        unpaidDaysOff += days;
+      }
+    }
+    const reactivated = sub.status === "ended";
+    await tx.update(subscriptions).set({ endDate: input.lastDay, ...(reactivated ? { status: "active" as const } : {}) }).where(eq(subscriptions.id, sub.id));
+    if (reactivated) await tx.update(clients).set({ status: "active", endedAt: null }).where(eq(clients.id, sub.clientId));
+    await writeAudit(tx, ctx.actor, { action: "subscription.last_day", entity: "subscriptions", entityId: sub.id,
+      before: { endDate: sub.endDate, status: sub.status }, after: { endDate: input.lastDay, removedDays, unpaidDaysOff, paidDaysAfter }, reason });
+    if (!shortened) await generateInvoicesForSubscription(tx, sub.id, weekLockedAt(ctx.now, settings.schedule));
+    return { endDate: input.lastDay, shortened, removedDays, unpaidDaysOff, paidDaysAfter };
+  });
 }
 
 /** Owner-only manual discount per month, logged with who and why (PLN-08). */
