@@ -74,6 +74,15 @@ describe("Gena tsom menu", () => {
       const billed = await tx.select().from(s.invoices).where(and(eq(s.invoices.clientId, c.id), eq(s.invoices.status, "issued")));
       expect(billed.every((i) => i.periodEnd < "2026-10-20" || i.periodStart > "2026-10-22" || i.id === q.invoice.id)).toBe(true);
       await expect(cookForClientOnDays({ db: tx, actor: owner, now: monEve }, { clientId: c.id, dates, reason: "again" })).rejects.toThrow(/already on the production sheet/);
+      // a day shortly before the plan starts is allowed (served while the plan is being set up); far outside is not
+      const [other] = await tx.insert(s.clients).values({ firstName: "Early", lastName: "Bird", phone: "+251955000732", status: "lead", sex: "female", age: 39, weightG: 89000,
+        heightCm: 162, activity: "light", goal: "lean" }).returning();
+      await tx.insert(s.nutritionProfiles).values({ clientId: other.id, bmr: 1500, tdee: 2100, suggestedKcal: 1700, suggestedSize: "S", suggestedProteinG: 120,
+        suggestedCarbG: 160, suggestedFatG: 53, kcalTarget: 1600, size: "S", goal: "lean", proteinG: 120, carbG: 160, fatG: 53, provisional: true, isCurrent: true });
+      const late = await createSubscription({ db: tx, actor: ops, now: monEve }, { clientId: other.id, packageId: pkg.id, deliveryOption: "pickup", billingPeriod: "weekly", termMonths: 1, start: "quick_start" });
+      expect(late.subscription.startDate).toBe("2026-10-21");
+      expect((await cookForClientOnDays({ db: tx, actor: owner, now: monEve }, { clientId: other.id, dates: ["2026-10-20"], reason: "Already being served" })).meals).toBe(4);
+      await expect(cookForClientOnDays({ db: tx, actor: owner, now: at("2026-10-01T07:00:00Z") }, { clientId: other.id, dates: ["2026-10-02"], reason: "Too early" })).rejects.toThrow(/outside the client's plan/);
     });
   });
 });

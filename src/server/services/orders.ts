@@ -317,7 +317,7 @@ export async function lockQuickStarts({ db, now }: Snapshot) {
  * Owner: cook for a client on chosen days even though the lock for them has passed (D731). For meals already paid
  * for outside the app. The days go on the production sheet, packing list and delivery list at once, with the
  * client's own menu (fasting, Gena), size and staff-set swaps. A zero "paid" adjustment invoice covers the days so
- * no later lock bills them again. Never a past day; only days inside the client's plan.
+ * no later lock bills them again. Never a past day; only days inside the client's plan or the week before it starts.
  */
 export async function cookForClientOnDays(ctx: Ctx, input: { clientId: string; dates: DateStr[]; reason: string }) {
   assertCan(ctx.actor, "orders.cookDays");
@@ -332,7 +332,8 @@ export async function cookForClientOnDays(ctx: Ctx, input: { clientId: string; d
   const first = dates[0]!, last = dates[dates.length - 1]!;
   const result = await ctx.db.transaction(async (tx) => {
     const subs = await tx.select().from(subscriptions).where(and(eq(subscriptions.clientId, input.clientId), inArray(subscriptions.status, ["active", "paused", "pending_payment"]))).for("update");
-    const sub = subs.find((x) => x.startDate <= first && x.endDate >= last) ?? null;
+    // inside the plan, or up to a week before it starts (a client already being served while their plan is set up)
+    const sub = subs.find((x) => addDays(x.startDate, -7) <= first && x.endDate >= last) ?? null;
     if (!sub) throw new ServiceError("Those days are outside the client's plan. Set the plan's last day first.");
     const already = await tx.select({ d: orderDays.serviceDate }).from(orderDays).where(and(eq(orderDays.clientId, input.clientId), inArray(orderDays.serviceDate, dates)));
     const fresh = dates.filter((d) => !already.some((a) => a.d === d));
@@ -379,7 +380,7 @@ export async function cookableDays(ctx: Ctx, clientId: string, planStart: DateSt
   assertCan(ctx.actor, "orders.cookDays");
   const settings = await loadSettings(ctx.db);
   const today = addisDate(ctx.now);
-  const from = planStart > today ? planStart : today;
+  const from = addDays(planStart, -7) > today ? addDays(planStart, -7) : today;
   const to = planEnd < addDays(today, 13) ? planEnd : addDays(today, 13);
   if (to < from) return [];
   const on = new Set((await ctx.db.select({ d: orderDays.serviceDate }).from(orderDays)
