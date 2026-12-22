@@ -5,7 +5,7 @@ import { requirePageActor } from "@/server/session";
 import { S } from "../strings";
 
 export default async function NewLeadPage() {
-  await requirePageActor("owner", "operations");
+  await requirePageActor("owner", "operations", "nutritionist");
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader title={S.newTitle} description={S.newDescription} />

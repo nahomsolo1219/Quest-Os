@@ -97,3 +97,15 @@ describe("credit", () => {
     });
   });
 });
+
+describe("leads", () => {
+  it("the nutritionist can add a lead (D732); the kitchen cannot", async () => {
+    const { createLead } = await import("../../src/server/services/clients");
+    await inRollback(db, async (tx) => {
+      const now = at("2026-10-19T07:00:00Z");
+      const lead = await createLead({ db: tx, actor: await staff(tx, "nutritionist@questmeals.demo"), now }, { firstName: "From", lastName: "Nutritionist", phone: "0955000732", source: "referral" });
+      expect(lead.status).toBe("lead");
+      await expect(createLead({ db: tx, actor: await staff(tx, "kitchen@questmeals.demo"), now }, { firstName: "No", lastName: "Way", phone: "0955000733", source: "other" })).rejects.toThrow(ForbiddenError);
+    });
+  });
+});
