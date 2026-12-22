@@ -1,9 +1,9 @@
 // Owners' dashboard (module 13): loads inputs and calls the domain KPI functions (DSH-01…06).
-import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
-import { checkins, clients, deliveryDrops, invoices, mealRatings, meals, orderDays, orderMeals, payments, purchases, subscriptions } from "@db/schema";
+import { and, asc, eq, gt, gte, isNull, like, lte, sql } from "drizzle-orm";
+import { accountCredits, checkins, clients, deliveryDrops, invoices, mealRatings, meals, orderDays, orderMeals, payments, purchases, subscriptions } from "@db/schema";
 import { assertCan } from "@/server/authz";
 import { clientsNeedingAttention, dashboardKpis, mealRatingAverages, type AttentionReason } from "@/domain/kpis";
-import { addDays, addisDate, monthEndOf, monthStartOf, weekStartOf } from "@/domain/time";
+import { addDays, addisDate, daysBetween, monthEndOf, monthStartOf, weekStartOf } from "@/domain/time";
 import type { Ctx } from "./context";
 import { loadSettings } from "./settings";
 
@@ -66,7 +66,53 @@ export async function ownerDashboard(ctx: Ctx) {
     return { ...a, firstName: c.firstName, lastName: c.lastName };
   });
 
-  return { today, monthStart: ms, kpis, ratings, attention, deliveryDeadlineTime: settings.schedule.deliveryDeadlineTime };
+  // The plain-numbers view (D734): money that came in, who is eating, who owes, what it cost.
+  const [onAccountRows, openCreditRows, owedRows, cookRows] = await Promise.all([
+    // money recorded straight onto a client's account by the owner (not against one invoice) is money received too
+    ctx.db.select({ amountBirr: accountCredits.amountBirr, createdAt: accountCredits.createdAt }).from(accountCredits)
+      .where(and(gt(accountCredits.amountBirr, 0), like(accountCredits.reason, "Owner correction:%"))),
+    ctx.db.select({ clientId: accountCredits.clientId, amountBirr: accountCredits.amountBirr }).from(accountCredits).where(isNull(accountCredits.appliedInvoiceId)),
+    ctx.db.select({ id: invoices.id, clientId: invoices.clientId, amountBirr: invoices.amountBirr, dueAt: invoices.dueAt, periodStart: invoices.periodStart, periodEnd: invoices.periodEnd })
+      .from(invoices).where(and(eq(invoices.status, "issued"), gt(invoices.amountBirr, 0))).orderBy(asc(invoices.dueAt)),
+    ctx.db.select({ date: orderDays.serviceDate, clients: sql<number>`count(distinct ${orderDays.clientId})::int`, meals: sql<number>`count(${orderMeals.id})::int` })
+      .from(orderDays).leftJoin(orderMeals, eq(orderMeals.orderDayId, orderDays.id))
+      .where(and(gte(orderDays.serviceDate, today), lte(orderDays.serviceDate, addDays(today, 6)))).groupBy(orderDays.serviceDate),
+  ]);
+  const inMonth = (d: string) => d >= ms && d <= me;
+  const received = new Map<string, number>();
+  let paymentsBirr = 0, onAccountBirr = 0;
+  for (const p of paymentRows) {
+    const d = p.confirmedAt ? addisDate(p.confirmedAt) : null;
+    if (!d || !inMonth(d)) continue;
+    paymentsBirr += p.amountBirr; received.set(d, (received.get(d) ?? 0) + p.amountBirr);
+  }
+  for (const c of onAccountRows) {
+    const d = addisDate(c.createdAt);
+    if (!inMonth(d)) continue;
+    onAccountBirr += c.amountBirr; received.set(d, (received.get(d) ?? 0) + c.amountBirr);
+  }
+  const byDay: { date: string; birr: number }[] = [];
+  for (let d = ms; d <= today; d = addDays(d, 1)) byDay.push({ date: d, birr: received.get(d) ?? 0 });
+  const nameOf = (id: string) => { const c = clientRows.find((x) => x.id === id); return c ? { firstName: c.firstName, lastName: c.lastName } : { firstName: "Client", lastName: "" }; };
+  const owed = owedRows.map((i) => ({ ...i, ...nameOf(i.clientId), overdue: i.dueAt < ctx.now }));
+  const creditOf = (id: string) => openCreditRows.filter((c) => c.clientId === id).reduce((n, c) => n + c.amountBirr, 0);
+  const roster = subRows.filter((s) => ["active", "paused", "pending_payment"].includes(s.status) && s.endDate >= today).map((s) => ({
+    clientId: s.clientId, ...nameOf(s.clientId), status: s.status, deliveryOption: s.deliveryOption, startDate: s.startDate, endDate: s.endDate,
+    daysLeft: daysBetween(today, s.endDate) + 1, creditBirr: creditOf(s.clientId), owesBirr: owed.filter((o) => o.clientId === s.clientId).reduce((n, o) => n + o.amountBirr, 0),
+  })).sort((a, b) => a.endDate.localeCompare(b.endDate));
+  const cooking: { date: string; clients: number; meals: number }[] = [];
+  for (let i = 0; i < 7; i++) { const d = addDays(today, i); const r = cookRows.find((x) => x.date === d); cooking.push({ date: d, clients: r?.clients ?? 0, meals: r?.meals ?? 0 }); }
+  const totalIn = paymentsBirr + onAccountBirr;
+  const vatRate = settings.pricing.vatRate ?? 0;
+  const purchasesBirr = purchaseRows.reduce((n, p) => n + p.totalPriceBirr, 0);
+  const simple = {
+    moneyIn: { totalBirr: totalIn, paymentsBirr, onAccountBirr, vatBirr: Math.round(totalIn - totalIn / (1 + vatRate)), byDay },
+    owed: { totalBirr: owed.reduce((n, o) => n + o.amountBirr, 0), rows: owed },
+    roster, cooking,
+    costs: { purchasesBirr, purchaseCount: purchaseRows.length },
+  };
+
+  return { today, monthStart: ms, kpis, ratings, attention, simple, deliveryDeadlineTime: settings.schedule.deliveryDeadlineTime };
 }
 
 export const ATTENTION_LABELS: Record<AttentionReason, string> = {
