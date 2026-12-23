@@ -20,7 +20,9 @@ export const metadata = { title: "Payments" };
 export default async function PaymentsPage() {
   const actor = await requirePageActor("client");
   const ctx = await serviceCtx(actor);
-  const [invoices, settings] = await Promise.all([myInvoices(ctx), loadSettings(ctx.db)]);
+  const [all, settings] = await Promise.all([myInvoices(ctx), loadSettings(ctx.db)]);
+  // clients see what they owe and what they paid: cancelled invoices and zero-birr corrections are office bookkeeping (D740)
+  const invoices = all.filter((i) => i.status !== "void" && !(i.kind === "adjustment" && i.amountBirr === 0));
   const vatRate = settings.pricing.vatRate;
   // a way to pay shows only when its details are filled in under Settings (D740); cash is always possible
   const pay = settings.payment;
