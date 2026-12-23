@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatEthiopianPhone } from "@/domain/phone";
-import { createAccountAction, resetPasswordAction } from "@/app/staff/clients/actions";
+import { changePhoneAction, createAccountAction, resetPasswordAction } from "@/app/staff/clients/actions";
 import { S } from "@/app/staff/clients/strings";
 import { useAction } from "./use-action";
 
@@ -28,6 +28,21 @@ export function AccountBox({ clientId, phone, hasAccount }: { clientId: string; 
       <Button type="submit" variant={hasAccount ? "outline" : "default"} className="h-11 w-full" disabled={pending}>
         {hasAccount ? S.resetPassword : S.createAccount}
       </Button>
+    </form>
+  );
+}
+
+export function PhoneBox({ clientId, phone }: { clientId: string; phone: string }) {
+  const { run, pending } = useAction();
+  const [value, setValue] = useState(formatEthiopianPhone(phone));
+  return (
+    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(() => changePhoneAction({ clientId, phone: value })); }}>
+      <div className="space-y-1.5">
+        <Label htmlFor="client-phone">{S.phoneTitle}</Label>
+        <Input id="client-phone" type="tel" inputMode="tel" autoComplete="off" required className="h-11" value={value} onChange={(e) => setValue(e.target.value)} />
+        <p className="text-xs text-muted-foreground">{S.phoneHelp}</p>
+      </div>
+      <Button type="submit" variant="outline" className="h-11 w-full" disabled={pending}>{S.phoneSave}</Button>
     </form>
   );
 }
