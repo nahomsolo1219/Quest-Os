@@ -137,3 +137,25 @@ export const tourProgress = pgTable(
     check("tour_progress_step_chk", sql`${t.step} >= 0`),
   ],
 );
+
+/** A problem a client reports from the app (D739). Owner, operations, the nutritionist and the kitchen read them. */
+export const clientFeedback = pgTable(
+  "client_feedback",
+  {
+    id: id(),
+    clientId: uuid("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+    about: text("about").notNull(),
+    message: text("message").notNull(),
+    status: text("status").notNull().default("open"),
+    reply: text("reply"),
+    resolvedBy: uuid("resolved_by").references(() => user.id, { onDelete: "set null" }),
+    resolvedAt: tstz("resolved_at"),
+    ...timestamps(),
+  },
+  (t) => [
+    index("client_feedback_status_idx").on(t.status, t.createdAt),
+    index("client_feedback_client_idx").on(t.clientId, t.createdAt),
+    check("client_feedback_about_chk", sql`${t.about} in ('food', 'delivery', 'app', 'other')`),
+    check("client_feedback_status_chk", sql`${t.status} in ('open', 'resolved')`),
+  ],
+);

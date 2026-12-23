@@ -12,7 +12,7 @@ const PLAN_TABLES = [
   "swap_rules", "client_swaps", "client_addons",
   "packages", "subscriptions", "pauses", "invoices", "payments", "account_credits",
   "weekly_orders", "order_days", "order_meals", "purchases", "stock_counts", "waste_log",
-  "delivery_drops", "checkins", "partner_contributions", "notifications", "job_runs", "telegram_links",
+  "delivery_drops", "checkins", "partner_contributions", "notifications", "client_feedback", "job_runs", "telegram_links",
   "community_posts", "community_comments", "community_reactions", "challenges", "challenge_checkins",
   "meal_ratings", "community_reports", "community_mutes",
   "checkin_forms", // D716: weekly check-in forms

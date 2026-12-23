@@ -145,6 +145,10 @@ export const PERMISSIONS = {
   // meal ratings
   "mealRatings.read": [O, OP, N],
   "mealRatings.writeOwn": [CL],
+  // problems clients report from the app (D739): the kitchen reads them too; it sees names, never phones
+  "feedback.send": [CL],
+  "feedback.read": [O, OP, N, K],
+  "feedback.resolve": [O, OP, N],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

@@ -4,6 +4,7 @@ import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { areas, clients, meals as mealsTable, orderDays, orderMeals, weeklyOrders } from "@db/schema";
 import type { DbOrTx } from "@db/client";
 import { assertCan } from "@/server/authz";
+import { displayName } from "@/domain/format";
 import { labels, packingList, productionSheet, type OrderMealRow, type ProductionRow } from "@/domain/production";
 import { SLOT_ORDER } from "@/domain/recipes";
 import { toPurchaseUnits } from "@/domain/shopping";
@@ -51,7 +52,7 @@ function toRow(r: { m: typeof orderMeals.$inferSelect; serviceDate: string; isQu
 async function kitchenClients(db: DbOrTx, clientIds: string[]) {
   if (clientIds.length === 0) return [];
   return db
-    .select({ clientId: clients.id, firstName: clients.firstName, lastName: clients.lastName, allergies: clients.allergies, dislikes: clients.dislikes, areaName: areas.name })
+    .select({ clientId: clients.id, firstName: clients.firstName, lastName: clients.lastName, allergies: clients.allergies, dislikes: clients.dislikes, kitchenNote: clients.kitchenNote, areaName: areas.name })
     .from(clients).leftJoin(areas, eq(areas.id, clients.areaId))
     .where(inArray(clients.id, clientIds));
 }
@@ -94,6 +95,8 @@ export type ProductionView = {
   quickStartMeals: number;
   quickStartClients: number;
   rows: (ProductionRow & { quickStartCount: number })[];
+  /** standing kitchen notes of the clients cooked for today (D738) */
+  clientNotes: { clientId: string; name: string; note: string }[];
   /** per meal: portions per profile (for the column headers) */
   profiles: Profile[];
   ingredients: { ingredientId: string; name: string; qty: number; unit: "g" | "piece"; purchaseQty: number; purchaseUnit: PurchaseUnit }[];
@@ -109,8 +112,10 @@ export async function productionForDate(ctx: Ctx, cookDate: DateStr): Promise<Pr
   const qsCount = new Map(qs.rows.map((r) => [rowKey(r), r.perProfile.reduce((s, c) => s + c.count, 0)]));
   const ingById = new Map(ingList.map((i) => [i.id, i]));
   const profiles = PROFILES.filter((p) => rows.some((r) => r.profile === p));
+  const cs = await kitchenClients(ctx.db, [...new Set(rows.map((r) => r.clientId))]);
   return {
     cookDate,
+    clientNotes: cs.filter((c) => c.kitchenNote).map((c) => ({ clientId: c.clientId, name: displayName(c.firstName, c.lastName), note: c.kitchenNote! })).sort((a, b) => a.name.localeCompare(b.name)),
     mealsCount: sheet.mealsCount,
     clientsCount: new Set(rows.map((r) => r.clientId)).size,
     quickStartMeals: rows.filter((r) => r.isQuickStart).length,
@@ -208,6 +213,7 @@ export type PackingView = {
   clientId: string;
   name: string;
   allergies: string[];
+  kitchenNote: string | null;
   areaName: string | null;
   delivery: "delivery" | "pickup";
   isQuickStart: boolean;
@@ -229,6 +235,7 @@ export async function packingForDate(ctx: Ctx, cookDate: DateStr): Promise<Packi
     return {
       ...e,
       areaName: c?.areaName ?? null,
+      kitchenNote: c?.kitchenNote ?? null,
       delivery: mine.some((r) => r.deliveryOption !== "pickup") ? "delivery" : "pickup",
       isQuickStart: mine.some((r) => r.isQuickStart),
       injeraSeparate: mine.some((r) => r.items.some((it) => it.ingredients.some((pi) => injeraIds.has(pi.ingredientId)))),

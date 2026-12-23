@@ -41,6 +41,14 @@ export default async function ProductionPage({ params }: { params: Promise<{ dat
           <EmptyState title={S.emptyDay}>{S.emptyDayBody}</EmptyState>
         ) : (
           <>
+            {sheet.clientNotes.length ? (
+              <section aria-label={S.kitchenNotesTitle} className="mb-4 rounded-lg border bg-warning-soft p-3 print:border-black print:bg-transparent">
+                <h2 className="text-base font-bold">{S.kitchenNotesTitle}</h2>
+                <ul className="mt-1 space-y-1 text-base print:text-sm">
+                  {sheet.clientNotes.map((n) => <li key={n.clientId} className="whitespace-pre-line"><span className="font-bold">{n.name}:</span> {n.note}</li>)}
+                </ul>
+              </section>
+            ) : null}
             {/* Phones: one card per part, grouped by meal. */}
             <PhoneCards label={S.production}>
               {meals.map((m, mi) => (

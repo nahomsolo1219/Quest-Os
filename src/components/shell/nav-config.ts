@@ -4,7 +4,7 @@ import type { Role } from "@/domain/types";
 export type NavIcon =
   | "dashboard" | "today" | "bell" | "clients" | "payments" | "quickstart" | "orders" | "purchasing" | "kitchen"
   | "stock" | "waste" | "delivery" | "pickup" | "drops" | "community" | "nutrition" | "partners" | "settings"
-  | "menu" | "progress" | "plan";
+  | "menu" | "progress" | "plan" | "feedback";
 
 export type NavSection = "Today" | "Clients & money" | "Kitchen & delivery" | "Community" | "Admin";
 
@@ -16,6 +16,7 @@ export const STAFF_NAV: NavItem[] = [
   { href: "/staff", label: "Today", roles: ["owner", "operations", "nutritionist"], icon: "today", section: "Today" },
   { href: "/staff/notifications", label: "Notifications", roles: ["owner", "operations", "nutritionist", "kitchen", "delivery", "coach"], icon: "bell", section: "Today" },
   { href: "/staff/clients", label: "Clients", roles: ["owner", "operations", "nutritionist"], icon: "clients", section: "Clients & money" },
+  { href: "/staff/feedback", label: "Client feedback", roles: ["owner", "operations", "nutritionist", "kitchen"], icon: "feedback", section: "Clients & money" },
   { href: "/staff/payments", label: "Payments", roles: ["owner", "operations"], icon: "payments", section: "Clients & money" },
   { href: "/staff/quick-starts", label: "Quick starts", roles: ["owner", "operations"], icon: "quickstart", section: "Clients & money" },
   { href: "/staff/orders", label: "Weekly orders", roles: ["owner", "operations"], icon: "orders", section: "Kitchen & delivery" },
