@@ -50,7 +50,7 @@ export default async function PlanPage() {
           <Row label={T.plan.delivery}>{DELIVERY_LABELS[sub.deliveryOption]}</Row>
           <Row label={T.plan.billing}>{sub.billingPeriod === "weekly" ? "Weekly" : "Monthly"}</Row>
           <Row label={T.plan.dates}>{formatDate(sub.startDate)} – {formatDate(sub.endDate)}</Row>
-          <Row label="Coaching">{p.package.coaching}</Row>
+          <Row label="Community">{p.package.coaching}</Row>
         </section>
       ) : (
         <EmptyState title={T.plan.noPlan} action={<Button asChild className="h-11"><Link href="/app/payments">{T.plan.goPayments}</Link></Button>}>{T.plan.noPlanHint}</EmptyState>

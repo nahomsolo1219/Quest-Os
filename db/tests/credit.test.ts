@@ -147,3 +147,32 @@ describe("kitchen note", () => {
     });
   });
 });
+
+describe("client feedback", () => {
+  it("a client reports a problem; management and the kitchen are notified and can read it; staff reply and the client sees it (D739)", async () => {
+    const { sendFeedback, listFeedback, resolveFeedback, myFeedback } = await import("../../src/server/services/feedback");
+    await inRollback(db, async (tx) => {
+      const now = at("2026-10-19T07:00:00Z");
+      const [c] = await tx.select().from(s.clients).where(sql`${s.clients.userId} is not null`).limit(1);
+      const client = { userId: c.userId!, roles: ["client" as const], clientId: c.id, name: c.firstName };
+      const kitchen = await staff(tx, "kitchen@questmeals.demo");
+      const ops = await staff(tx, "nebiyou@questmeals.demo");
+      await expect(sendFeedback({ db: tx, actor: ops, now }, { about: "food", message: "The sauce was missing" })).rejects.toThrow(ForbiddenError);
+      await expect(sendFeedback({ db: tx, actor: client, now }, { about: "food", message: "no" })).rejects.toThrow(/little more/);
+      const row = await sendFeedback({ db: tx, actor: client, now }, { about: "food", message: "The sauce was missing from dinner." });
+      const notes = await tx.select().from(s.notifications).where(eq(s.notifications.kind, "client_feedback"));
+      expect(notes.some((n) => n.userId === kitchen.userId)).toBe(true);
+      expect(notes.some((n) => n.userId === ops.userId)).toBe(true);
+      const seen = await listFeedback({ db: tx, actor: kitchen, now });
+      expect(seen.canResolve).toBe(false);
+      expect(seen.reports[0]).toMatchObject({ message: "The sauce was missing from dinner.", status: "open" });
+      expect(JSON.stringify(seen)).not.toContain(c.phone);
+      await expect(resolveFeedback({ db: tx, actor: kitchen, now }, { id: row.id, reply: "Sorry, fixed." })).rejects.toThrow(ForbiddenError);
+      await resolveFeedback({ db: tx, actor: ops, now }, { id: row.id, reply: "Sorry about that. The kitchen now checks sauces before packing." });
+      const mine = await myFeedback({ db: tx, actor: client, now });
+      expect(mine[0]).toMatchObject({ status: "resolved", reply: "Sorry about that. The kitchen now checks sauces before packing." });
+      expect((await tx.select().from(s.notifications).where(eq(s.notifications.kind, "client_feedback_reply")))[0].userId).toBe(c.userId);
+      await expect(listFeedback({ db: tx, actor: client, now })).rejects.toThrow(ForbiddenError);
+    });
+  });
+});
