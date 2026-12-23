@@ -90,7 +90,7 @@ export function productionSheet(meals: OrderMealRow[], cookDate: DateStr): Produ
   };
 }
 
-export type PackingClient = { clientId: string; firstName: string; lastName: string; allergies: string[]; dislikes?: string[] };
+export type PackingClient = { clientId: string; firstName: string; lastName: string; allergies: string[]; dislikes?: string[]; kitchenNote?: string | null };
 
 export type PackingEntry = {
   clientId: string;
@@ -147,6 +147,8 @@ export type Label = {
   eatBy: DateStr;
   /** "Allergies: peanut, fish" or null */
   allergyNote: string | null;
+  /** the client's standing kitchen note, or null (D738) */
+  kitchenNote: string | null;
   reheat: string;
 };
 
@@ -171,6 +173,7 @@ export function labels(meals: OrderMealRow[], clients: PackingClient[]): Label[]
         cookDate: m.cookDate,
         eatBy: m.eatBy,
         allergyNote: allergies.length ? `Allergies: ${allergies.join(", ")}` : null,
+        kitchenNote: c?.kitchenNote?.trim() || null,
         reheat: REHEAT_TEXT,
       };
     })

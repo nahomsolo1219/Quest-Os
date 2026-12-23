@@ -48,6 +48,7 @@ export default async function PackingPage({ params }: { params: Promise<{ date: 
                 </div>
               </header>
               {c.allergies.length ? <p className="mt-1 text-base font-semibold text-danger print:text-sm">{S.allergies}: {c.allergies.join(", ")}</p> : null}
+              {c.kitchenNote ? <p className="mt-1 whitespace-pre-line rounded-md bg-warning-soft p-2 text-base font-medium print:border print:bg-transparent print:text-sm"><span className="font-bold">{S.kitchenNote}:</span> {c.kitchenNote}</p> : null}
               {c.hasConflicts ? (
                 <div role="alert" className="mt-2 rounded-md bg-danger-soft p-3 text-base text-danger print:p-2 print:text-sm">
                   <p className="font-bold">{S.conflict}</p>
