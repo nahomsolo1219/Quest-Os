@@ -16,6 +16,8 @@ export default async function ProfilePage() {
   const actor = await requirePageActor("client");
   const ctx = await serviceCtx(actor);
   const [p, tg] = await Promise.all([myProfile(ctx), telegramStatus(ctx)]);
+  // Telegram is shown only when the bot is set up (D739)
+  const tgOn = tg.configured && Boolean(process.env.TELEGRAM_BOT_USERNAME);
   return (
     <div className="space-y-4">
       <div>
@@ -24,14 +26,16 @@ export default async function ProfilePage() {
       </div>
       <section className="space-y-3 rounded-2xl border bg-card p-4">
         <h2 className="text-lg font-semibold">{T.profile.address}</h2>
-        <AddressForm initial={{ address: p.address, areaId: p.areaId, landmark: p.landmark, telegramOptIn: p.telegramOptIn }} areas={p.areas}
+        <AddressForm showTelegram={tgOn} initial={{ address: p.address, areaId: p.areaId, landmark: p.landmark, telegramOptIn: p.telegramOptIn }} areas={p.areas}
           effectiveLabel={formatDate(p.effectiveWeek, "long")} />
       </section>
+      {tgOn ? (
       <section className="space-y-2 rounded-2xl border bg-card p-4">
         <h2 className="text-lg font-semibold">{T.profile.telegram}</h2>
         <p className="text-sm text-muted-foreground">{T.profile.telegramHint}</p>
-        <TelegramConnect linked={tg.linked} configured={tg.configured && Boolean(process.env.TELEGRAM_BOT_USERNAME)} />
+        <TelegramConnect linked={tg.linked} configured />
       </section>
+      ) : null}
       <section className="space-y-3 rounded-2xl border bg-card p-4">
         <h2 className="text-lg font-semibold">{T.profile.password}</h2>
         <PasswordForm />

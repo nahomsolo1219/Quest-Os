@@ -4,8 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Bell, Bike, Boxes, CalendarCheck, ChefHat, ClipboardList, Handshake, LayoutDashboard, ListChecks, MessagesSquare,
-  NotebookText, PackageCheck, Salad, Settings, ShoppingBasket, Trash2, TrendingUp, Truck, Users, Wallet, Zap, type LucideIcon,
-} from "lucide-react";
+  NotebookText, PackageCheck, Salad, Settings, ShoppingBasket, Trash2, TrendingUp, Truck, Users, Wallet, Zap, type LucideIcon, MessageCircleWarning } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { navSections, type NavIcon, type NavItem } from "./nav-config";
 
@@ -13,7 +12,7 @@ export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   dashboard: LayoutDashboard, today: CalendarCheck, bell: Bell, clients: Users, payments: Wallet, quickstart: Zap,
   orders: ClipboardList, purchasing: ShoppingBasket, kitchen: ChefHat, stock: Boxes, waste: Trash2, delivery: Truck,
   pickup: PackageCheck, drops: Bike, community: MessagesSquare, nutrition: Salad, partners: Handshake, settings: Settings,
-  menu: NotebookText, progress: TrendingUp, plan: ListChecks,
+  menu: NotebookText, progress: TrendingUp, plan: ListChecks, feedback: MessageCircleWarning,
 };
 
 /** Client pages that live under the Plan tab. */

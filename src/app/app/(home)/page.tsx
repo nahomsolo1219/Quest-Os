@@ -74,6 +74,15 @@ export default async function TodayPage() {
           <ChevronRight aria-hidden className="size-5 shrink-0 text-sage" />
         </Link>
       ) : null}
+      {t.plan ? (
+        <Link href="/app/help" className="flex min-h-11 items-center gap-3 rounded-2xl border bg-card p-4 hover:bg-accent">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium">{T.help.link}</p>
+            <p className="text-sm text-muted-foreground">{T.help.linkHint}</p>
+          </div>
+          <ChevronRight aria-hidden className="size-5 shrink-0 text-sage" />
+        </Link>
+      ) : null}
     </div>
   );
 }

@@ -15,8 +15,8 @@ import { useAction } from "./use-action";
 
 type Area = { id: string; name: string };
 
-export function AddressForm({ initial, areas, effectiveLabel }: {
-  initial: { address: string; areaId: string | null; landmark: string; telegramOptIn: boolean }; areas: Area[]; effectiveLabel: string;
+export function AddressForm({ initial, areas, effectiveLabel, showTelegram = false }: {
+  initial: { address: string; areaId: string | null; landmark: string; telegramOptIn: boolean }; areas: Area[]; effectiveLabel: string; showTelegram?: boolean;
 }) {
   const router = useRouter();
   const [v, setV] = useState({ ...initial, areaId: initial.areaId ?? "" });
@@ -44,6 +44,7 @@ export function AddressForm({ initial, areas, effectiveLabel }: {
       </div>
       <p className="text-xs text-muted-foreground">{T.profile.effective(effectiveLabel)}</p>
       <Button type="submit" className="h-11" disabled={pending}>{T.profile.save}</Button>
+      {showTelegram ? (
       <div className="flex min-h-11 items-center justify-between gap-3 border-t pt-3">
         <Label htmlFor="tg-optin" className="flex min-h-11 flex-1 items-center justify-between gap-3">
           {T.profile.telegramOptIn}
@@ -51,6 +52,7 @@ export function AddressForm({ initial, areas, effectiveLabel }: {
             onCheckedChange={(c) => { const next = { ...v, telegramOptIn: c }; setV(next); save(next); }} />
         </Label>
       </div>
+      ) : null}
     </form>
   );
 }

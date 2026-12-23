@@ -7,6 +7,8 @@ import {
   requestSwap, updateMyProfile, uploadReceipt,
 } from "@/server/services/client-app";
 import { rateMeal } from "@/server/services/ratings";
+import { FEEDBACK_ABOUT, sendFeedback } from "@/server/services/feedback";
+import { T } from "./strings";
 import { markRead } from "@/server/services/notifications";
 import { PAYMENT_METHODS, SLOTS } from "@/domain/types";
 
@@ -81,4 +83,9 @@ export async function disconnectTelegramAction() {
 
 export async function markReadAction(input: unknown) {
   return runAction(z.object({ ids: z.union([z.array(z.uuid()), z.literal("all")]) }), input, (ctx, d) => markRead(ctx, d.ids), "Marked as read.");
+}
+
+export async function sendFeedbackAction(input: unknown) {
+  return runAction(z.object({ about: z.enum(FEEDBACK_ABOUT), message: z.string().trim().min(5, "Tell us a little more about what happened.").max(1000) }), input,
+    (ctx, d) => sendFeedback(ctx, d).then(() => undefined), T.help.sent);
 }

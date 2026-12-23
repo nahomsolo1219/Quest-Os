@@ -6,6 +6,7 @@ import { assertCan, ForbiddenError } from "@/server/authz";
 import { addisDate, isDateStr } from "@/domain/time";
 import type { DateStr } from "@/domain/types";
 import { ServiceError, type Ctx } from "./context";
+import { alertOnRating } from "./feedback";
 
 export type RateMealInput = { mealId: string; serviceDate: DateStr; rating: number; comment?: string | null };
 
@@ -35,6 +36,7 @@ export async function rateMeal(ctx: Ctx, input: RateMealInput) {
   const [row] = await ctx.db.insert(mealRatings).values({ clientId, mealId: input.mealId, serviceDate: input.serviceDate, rating: input.rating, comment })
     .onConflictDoUpdate({ target: [mealRatings.clientId, mealRatings.mealId, mealRatings.serviceDate], set: { rating: input.rating, comment, updatedAt: ctx.now } })
     .returning();
+  await alertOnRating(ctx, row);
   return row;
 }
 

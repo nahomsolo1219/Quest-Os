@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PauseCircle, CreditCard, Repeat, UserRound } from "lucide-react";
+import { PauseCircle, CreditCard, Repeat, UserRound, MessageCircleWarning } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Deadline } from "@/components/shell/deadline";
 import { EmptyState } from "@/components/shell/empty-state";
@@ -77,6 +77,7 @@ export default async function PlanPage() {
             {toPay[0] ? `${formatBirr(toPay[0].amountBirr)} · ${formatDate(toPay[0].periodStart)} – ${formatDate(toPay[0].periodEnd)}` : T.plan.paymentsHint}
           </PlanLinkRow>
           <PlanLinkRow href="/app/profile" icon={<UserRound className="size-5" />} title={T.profile.title}>{T.plan.profileHint}</PlanLinkRow>
+          <PlanLinkRow href="/app/help" icon={<MessageCircleWarning className="size-5" />} title={T.help.title}>{T.help.linkHint}</PlanLinkRow>
         </ul>
       </section>
 
