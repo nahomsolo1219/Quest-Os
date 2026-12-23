@@ -1,12 +1,12 @@
 // Clients and onboarding (module 1): lead capture, client list, client page, edits, accounts, conflicts.
 // Every function authorizes first; prices, cutoffs and limits come from settings and the domain.
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import {
   areas, auditLog, checkins, clientAddons, clientSwaps, clients, consultations, invoices, nutritionProfiles, orderDays, orderMeals,
   packages, pauses, payments, subscriptions, swapRules, user, weeklyOrders,
 } from "@db/schema";
 import { assertCan, can } from "@/server/authz";
-import { createClientUser, setUserPassword } from "@/server/auth";
+import { createClientUser, setUserPassword, syntheticClientEmail } from "@/server/auth";
 import { findConflicts, conflictText } from "@/domain/swaps";
 import { suggestNutrition, type NutritionSuggestion } from "@/domain/nutrition";
 import { normalizeEthiopianPhone } from "@/domain/phone";
@@ -27,6 +27,30 @@ import { currentSubscription } from "./subscriptions";
 export type LeadInput = { firstName: string; lastName: string; phone: string; source: LeadSource; notes?: string | null };
 
 /** Staff lead capture (CLI-01): a client with status lead. Phone normalised to E.164; one client per phone. */
+/**
+ * Owner or operations: change a client's phone number (D736). The phone is also how the client signs in, so their
+ * account moves to the new number in the same step; the password stays. Refused when another client or account
+ * already uses the number.
+ */
+export async function changeClientPhone(ctx: Ctx, input: { clientId: string; phone: string }) {
+  assertCan(ctx.actor, "clients.changePhone");
+  const phone = normalizeEthiopianPhone(input.phone);
+  if (!phone) throw new ServiceError("Enter an Ethiopian mobile number starting 09 or 07.", "phone_invalid");
+  return ctx.db.transaction(async (tx) => {
+    const [c] = await tx.select().from(clients).where(eq(clients.id, input.clientId)).for("update");
+    if (!c) throw new ServiceError("That client was not found.");
+    if (c.phone === phone) return { phone, changed: false };
+    const [dupe] = await tx.select({ firstName: clients.firstName, lastName: clients.lastName }).from(clients).where(and(eq(clients.phone, phone), ne(clients.id, c.id)));
+    if (dupe) throw new ServiceError(`${dupe.firstName} ${dupe.lastName} already has this phone number.`, "phone_taken");
+    const [taken] = await tx.select({ id: user.id }).from(user).where(and(eq(user.phoneNumber, phone), c.userId ? ne(user.id, c.userId) : sql`true`));
+    if (taken) throw new ServiceError("Another sign-in account already uses this phone number.", "phone_taken");
+    await tx.update(clients).set({ phone }).where(eq(clients.id, c.id));
+    if (c.userId) await tx.update(user).set({ phoneNumber: phone, email: syntheticClientEmail(phone) }).where(eq(user.id, c.userId));
+    await writeAudit(tx, ctx.actor, { action: "client.change_phone", entity: "clients", entityId: c.id, before: { phone: c.phone }, after: { phone, accountMoved: Boolean(c.userId) } });
+    return { phone, changed: true };
+  });
+}
+
 export async function createLead(ctx: Ctx, input: LeadInput) {
   assertCan(ctx.actor, "clients.createLead");
   if (!ctx.actor) throw new ServiceError("Please sign in.");

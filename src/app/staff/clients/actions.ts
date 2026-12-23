@@ -7,7 +7,7 @@ import { formatDate } from "@/domain/time";
 import { normalizeEthiopianPhone } from "@/domain/phone";
 import { ACTIVITIES, BILLING_PERIODS, DELIVERY_OPTIONS, FASTING_PREFS, GOALS, LEAD_SOURCES, PAYMENT_METHODS, SEXES } from "@/domain/types";
 import {
-  createClientAccount, createLead, ensureProvisionalProfile, removeLead, resetClientPassword, updateClient,
+  changeClientPhone, createClientAccount, createLead, ensureProvisionalProfile, removeLead, resetClientPassword, updateClient,
 } from "@/server/services/clients";
 import { onboardingQuote, recordCashPayment, recordStaffPayment } from "@/server/services/ops";
 import { recordQuote } from "@/server/services/quotes";
@@ -137,6 +137,13 @@ const cookDaysSchema = z.object({ clientId: uuid, dates: z.array(z.string().rege
 export async function cookDaysAction(input: z.input<typeof cookDaysSchema>) {
   const res = await runAction(cookDaysSchema, input, (ctx, d) => cookForClientOnDays(ctx, d));
   if (res.ok) res.message = S.cookDaysDone(res.data.dates.length, res.data.meals);
+  return res;
+}
+
+const phoneSchema = z.object({ clientId: uuid, phone: z.string().refine((v) => normalizeEthiopianPhone(v) !== null, S.invalidPhone) });
+export async function changePhoneAction(input: z.input<typeof phoneSchema>) {
+  const res = await runAction(phoneSchema, input, (ctx, d) => changeClientPhone(ctx, d));
+  if (res.ok) res.message = res.data.changed ? S.phoneChanged : S.phoneSame;
   return res;
 }
 

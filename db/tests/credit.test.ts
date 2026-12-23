@@ -109,3 +109,26 @@ describe("leads", () => {
     });
   });
 });
+
+describe("client phone", () => {
+  it("operations change a client's phone and their sign-in moves with it; duplicates and the nutritionist are refused (D736)", async () => {
+    const { changeClientPhone, createLead, createClientAccount } = await import("../../src/server/services/clients");
+    await inRollback(db, async (tx) => {
+      const now = at("2026-10-19T07:00:00Z");
+      const ops = await staff(tx, "nebiyou@questmeals.demo");
+      const a = await createLead({ db: tx, actor: ops, now }, { firstName: "Phone", lastName: "One", phone: "0955000741", source: "other" });
+      const b = await createLead({ db: tx, actor: ops, now }, { firstName: "Phone", lastName: "Two", phone: "0955000742", source: "other" });
+      await createClientAccount({ db: tx, actor: ops, now }, a.id, "a-long-password");
+      await expect(changeClientPhone({ db: tx, actor: await staff(tx, "nutritionist@questmeals.demo"), now }, { clientId: a.id, phone: "0955000743" })).rejects.toThrow(ForbiddenError);
+      await expect(changeClientPhone({ db: tx, actor: ops, now }, { clientId: a.id, phone: "0955000742" })).rejects.toThrow(/already has this phone/);
+      await expect(changeClientPhone({ db: tx, actor: ops, now }, { clientId: a.id, phone: "12345" })).rejects.toThrow(/Ethiopian mobile/);
+      expect(await changeClientPhone({ db: tx, actor: ops, now }, { clientId: a.id, phone: "0955 000 743" })).toEqual({ phone: "+251955000743", changed: true });
+      const [c] = await tx.select().from(s.clients).where(eq(s.clients.id, a.id));
+      expect(c.phone).toBe("+251955000743");
+      const [u] = await tx.select().from(s.user).where(eq(s.user.id, c.userId!));
+      expect(u.phoneNumber).toBe("+251955000743");
+      expect(u.email).toContain("251955000743");
+      expect((await changeClientPhone({ db: tx, actor: ops, now }, { clientId: b.id, phone: "0955000742" })).changed).toBe(false);
+    });
+  });
+});

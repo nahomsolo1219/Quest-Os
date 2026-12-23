@@ -50,6 +50,8 @@ export const PERMISSIONS = {
   "clients.readDeliveryContact": [O, OP, D], // name, phone, address of today's drops
   "clients.readOwn": [CL],
   "clients.writeOwn": [CL], // limited fields: address, landmark, telegram opt-in
+  // change a client's phone number, which is also their sign-in (D736)
+  "clients.changePhone": [O, OP],
   "clients.createLead": [O, OP, N], // + anon through sign-up; the nutritionist too (D732)
   "clients.resetPassword": [O, OP],
   "staff.manage": [O], // Team page: add staff, usernames, roles, reset passwords, switch off (D701)
