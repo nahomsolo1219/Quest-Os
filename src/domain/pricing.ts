@@ -3,7 +3,7 @@ import { addMonths } from "./time";
 import { roundToNearest } from "./money";
 import { ingredientUse, mealCost, type IngredientIndex } from "./recipes";
 import type { PricingSettings } from "./settings";
-import type { DateStr, DeliveryOption, ResolvedMeal } from "./types";
+import type { DateStr, DeliveryOption, ResolvedMeal, Slot } from "./types";
 
 export type PriceInput = {
   /** the client's rotation week: one entry per menu day (7), each the day's meals after profile portions, swaps and add-ons */
@@ -132,4 +132,68 @@ export function periodAmount(
 /** Price is locked for priceLockMonths (default 4) from the subscription start. */
 export function priceLockedUntil(start: DateStr, months = 4): DateStr {
   return addMonths(start, months);
+}
+
+// ── Per-meal pricing (D737) ─────────────────────────────────────────────────────────────────────────────────────────
+
+export type MealPrices =
+  | {
+      ok: true;
+      /** unrounded VAT-inclusive price of one day's meal in each slot on the menu, averaged over the rotation week */
+      mealDay: Partial<Record<Slot, number>>;
+      /** unrounded VAT-inclusive price of one delivery drop */
+      drop: number;
+    }
+  | { ok: false; missing: string[] };
+
+/**
+ * The day price split by meal (D737). Each slot carries its own buffered ingredient cost (averaged over the rotation
+ * week) plus a share of the per-day overheads (consult, fixed costs, packaging) in proportion to that cost, then the
+ * margin and VAT. Delivery is priced apart, per drop. All slots together plus one drop a day equal `priceClient`'s
+ * price per day for daily delivery, so a full plan costs what it does today.
+ */
+export function priceByMeal(i: Pick<PriceInput, "weekMenu" | "ingredients" | "settings">): MealPrices {
+  const s = i.settings;
+  const days = s.menuDaysPerWeek;
+  const food: Partial<Record<Slot, number>> = {};
+  const missing = new Set<string>();
+  let boxes = 0;
+  for (const day of i.weekMenu) {
+    for (const meal of day) {
+      const cost = mealCost(ingredientUse(meal.items, i.ingredients), i.ingredients, s.buffers);
+      cost.missing.forEach((m) => missing.add(m));
+      food[meal.slot] = (food[meal.slot] ?? 0) + (cost.bufferedBirr ?? 0) / days;
+      boxes += 1;
+    }
+  }
+  if (missing.size) return { ok: false, missing: [...missing] };
+  const foodDay = Object.values(food).reduce((a, b) => a + b, 0);
+  const overheadDay =
+    (boxes / days) * (s.packagingPerBoxBirr ?? 0) + s.consultPerMonthBirr / s.serviceDaysPerMonth +
+    s.fixedCostsPerMonthBirr / (s.capacityClients * s.serviceDaysPerMonth);
+  const up = (exVat: number) => withVat(exVat / (1 - s.marginFloor), s.vatRate);
+  const mealDay: Partial<Record<Slot, number>> = {};
+  for (const [slot, f] of Object.entries(food) as [Slot, number][]) {
+    mealDay[slot] = up(f + (foodDay > 0 ? (overheadDay * f) / foodDay : 0));
+  }
+  return { ok: true, mealDay, drop: up(s.dropCostBirr) };
+}
+
+/** Fewest meals a client may take a day (D737). */
+export const MIN_MEALS_PER_DAY = 2;
+
+/**
+ * Price of a plan built from chosen meals (D737): meals a day × days, plus drops a day × days, each rounded to 10 birr
+ * (a 26-day plan to `roundMonthTo`, so today's month prices stay as they are).
+ */
+export function mealPlanPrice(
+  p: Extract<MealPrices, { ok: true }>,
+  i: { slots: Slot[]; days: number; dropsPerDay: number },
+  s: Pick<PricingSettings, "serviceDaysPerMonth" | "roundMonthTo">,
+): { mealsDay: number; mealsBirr: number; deliveryBirr: number; totalBirr: number } {
+  const mealsDay = i.slots.reduce((n, slot) => n + (p.mealDay[slot] ?? 0), 0);
+  const to = i.days === s.serviceDaysPerMonth ? s.roundMonthTo : 10;
+  const totalBirr = roundToNearest((mealsDay + p.drop * i.dropsPerDay) * i.days, to);
+  const deliveryBirr = roundToNearest(p.drop * i.dropsPerDay * i.days, 10);
+  return { mealsDay, mealsBirr: totalBirr - deliveryBirr, deliveryBirr, totalBirr };
 }

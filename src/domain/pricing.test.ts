@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { periodAmount, priceClient, priceFromFoodDay, priceLockedUntil, quickStartAmount, vatIncluded } from "./pricing";
+import { mealPlanPrice, periodAmount, priceByMeal, priceClient, priceFromFoodDay, priceLockedUntil, quickStartAmount, vatIncluded } from "./pricing";
 import { indexIngredients, resolveMeal } from "./recipes";
 import { seedIngredients, seedMeals } from "./seed-domain";
 import { DEFAULT_PRICING, DEFAULT_SCHEDULE } from "./settings";
@@ -143,5 +143,38 @@ describe("packaging per box (D708)", () => {
   });
   it("is zero by default", () => {
     expect(priceFromFoodDay(1665, "daily", 0, P).packagingDay).toBe(0);
+  });
+});
+
+describe("priceByMeal — the day price split by meal (D737)", () => {
+  // lunch 1 kg and breakfast 0.5 kg of the test food a day: buffered 1,665 + 832.5
+  const breakfast: ResolvedMeal = { ...dayMeal, mealId: "b", slot: "breakfast", items: [{ ...dayMeal.items[0], qty: 500, ingredients: [{ ingredientId: "x", qty: 500 }] }] };
+  const twoMeals = Array.from({ length: 7 }, () => [breakfast, dayMeal]);
+  const settings = { ...DEFAULT_PRICING, packagingPerBoxBirr: 20 };
+
+  it("all meals plus one drop a day equal today's price for daily delivery", () => {
+    const now = priceClient({ weekMenu: twoMeals, ingredients: { x: testIng }, settings, deliveryOption: "daily", serviceFeeMonthBirr: 0 });
+    const p = priceByMeal({ weekMenu: twoMeals, ingredients: { x: testIng }, settings });
+    if (!now.ok || !p.ok) throw new Error("expected ok");
+    expect(p.mealDay.breakfast! + p.mealDay.lunch! + p.drop).toBeCloseTo(now.priceDay, 6);
+    expect(p.mealDay.lunch!).toBeCloseTo(2 * p.mealDay.breakfast!, 6); // overheads follow the food cost
+    expect(p.drop).toBeCloseTo((150 / 0.9) * 1.15, 6);
+    expect(mealPlanPrice(p, { slots: ["breakfast", "lunch"], days: 26, dropsPerDay: 1 }, settings).totalBirr).toBe(now.priceMonth);
+  });
+
+  it("a plan of fewer meals costs less; delivery is its own line; a week rounds to 10 birr", () => {
+    const p = priceByMeal({ weekMenu: twoMeals, ingredients: { x: testIng }, settings });
+    if (!p.ok) throw new Error("expected ok");
+    const lunchOnly = mealPlanPrice(p, { slots: ["lunch"], days: 7, dropsPerDay: 1 }, settings);
+    expect(lunchOnly.totalBirr % 10).toBe(0);
+    expect(lunchOnly.deliveryBirr).toBe(1340); // 191.67 × 7 = 1,341.67 -> 1,340
+    expect(lunchOnly.mealsBirr + lunchOnly.deliveryBirr).toBe(lunchOnly.totalBirr);
+    expect(mealPlanPrice(p, { slots: ["lunch"], days: 7, dropsPerDay: 0 }, settings).deliveryBirr).toBe(0);
+    expect(lunchOnly.totalBirr).toBeLessThan(mealPlanPrice(p, { slots: ["breakfast", "lunch"], days: 7, dropsPerDay: 1 }, settings).totalBirr);
+  });
+
+  it("a missing ingredient price blocks it", () => {
+    const r = priceByMeal({ weekMenu: twoMeals, ingredients: { x: { ...testIng, costPerUnitBirr: null } }, settings });
+    expect(r.ok).toBe(false);
   });
 });
