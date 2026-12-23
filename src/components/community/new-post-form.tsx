@@ -92,7 +92,7 @@ export function NewPostForm({ coach, progressText, maxPhotos, maxEdge, initialTy
             </label>
           ))}
         </div>
-        {type === "question" ? <p className="text-xs text-muted-foreground">{S.types.question}: Dagi or Kidus will answer.</p> : null}
+        {type === "question" ? <p className="text-xs text-muted-foreground">{S.types.question}: the Quest team will answer.</p> : null}
       </fieldset>
 
       <div className="space-y-1.5">

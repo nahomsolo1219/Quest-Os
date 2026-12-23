@@ -350,7 +350,7 @@ export type SeedPackage = {
 // Document 6.
 export const SEED_PACKAGES: SeedPackage[] = [
   { code: "essential", name: "Essential", swapLimit: 3, checkinIntervalDays: 30, coaching: "Community access", deliveryOptions: ["pickup", "daily"], serviceFeeMonthBirr: 0, prioritySlot: false },
-  { code: "performance", name: "Performance", swapLimit: 6, checkinIntervalDays: 14, coaching: "Community plus monthly group Q&A with Dagi and Kidus", deliveryOptions: ["daily"], serviceFeeMonthBirr: 0, prioritySlot: false },
+  { code: "performance", name: "Performance", swapLimit: 6, checkinIntervalDays: 14, coaching: "Community plus monthly group Q&A", deliveryOptions: ["daily"], serviceFeeMonthBirr: 0, prioritySlot: false },
   { code: "premium", name: "Premium", swapLimit: 10, checkinIntervalDays: 7, coaching: "Community plus monthly 1:1 coaching call", deliveryOptions: ["daily"], serviceFeeMonthBirr: 0, prioritySlot: true },
 ];
 

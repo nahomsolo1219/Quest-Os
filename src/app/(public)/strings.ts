@@ -2,7 +2,7 @@
 export const S = {
   eyebrow: "Coached meal plans · Addis Ababa",
   title: "Meals built for your goal.",
-  intro: "Three meals and a snack every service day, cooked at Adorsi Cafe to calories and macros set by our nutritionist. Coached by Dagi and Kidus.",
+  intro: "Three meals and a snack every service day, cooked at Adorsi Cafe to calories and macros set by our nutritionist.",
   ctaCalc: "Find my calories",
   ctaSignup: "Start tomorrow",
   ctaApp: "Go to my app",
@@ -17,10 +17,10 @@ export const S = {
   packagesTitle: "Packages",
   packages: [
     { name: "Essential", points: ["3 standing swaps", "Monthly nutritionist check-in", "Community access", "Pick-up or daily delivery"] },
-    { name: "Performance", points: ["6 standing swaps", "Check-in every 2 weeks", "Monthly group Q&A with Dagi and Kidus", "Daily delivery included"] },
+    { name: "Performance", points: ["6 standing swaps", "Check-in every 2 weeks", "Monthly group Q&A", "Daily delivery included"] },
     { name: "Premium", points: ["10 standing swaps", "Weekly check-in", "Monthly 1:1 coaching call", "Daily delivery, priority time slot"] },
   ],
   payTitle: "How paying works",
   payText: "Pay by Telebirr, CBE transfer or cash at pick-up, then upload your receipt in the app. We confirm it and you are on the next production sheet.",
-  footer: "Cooked at Adorsi Cafe. Coached by Dagi and Kidus.",
+  footer: "Cooked at Adorsi Cafe.",
 };

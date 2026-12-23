@@ -159,3 +159,14 @@ export const clientFeedback = pgTable(
     check("client_feedback_status_chk", sql`${t.status} in ('open', 'resolved')`),
   ],
 );
+
+/** One-time link a client uses to set their own password and open their account (D740). Only the hash is stored. */
+export const clientInvites = pgTable("client_invites", {
+  id: id(),
+  clientId: uuid("client_id").notNull().unique().references(() => clients.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: tstz("expires_at").notNull(),
+  usedAt: tstz("used_at"),
+  createdBy: uuid("created_by").references(() => user.id, { onDelete: "set null" }),
+  ...timestamps(),
+});

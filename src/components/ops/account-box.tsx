@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatEthiopianPhone } from "@/domain/phone";
-import { changePhoneAction, createAccountAction, resetPasswordAction } from "@/app/staff/clients/actions";
+import { toast } from "sonner";
+import { changePhoneAction, createAccountAction, createInviteAction, resetPasswordAction } from "@/app/staff/clients/actions";
 import { S } from "@/app/staff/clients/strings";
 import { useAction } from "./use-action";
 
@@ -44,5 +45,31 @@ export function PhoneBox({ clientId, phone }: { clientId: string; phone: string 
       </div>
       <Button type="submit" variant="outline" className="h-11 w-full" disabled={pending}>{S.phoneSave}</Button>
     </form>
+  );
+}
+
+/** Self-serve sign-up (D740): make a one-time link, copy it or open WhatsApp with the message ready. */
+export function InviteBox({ clientId, firstName, phone }: { clientId: string; firstName: string; phone: string }) {
+  const { run, pending } = useAction();
+  const [url, setUrl] = useState<string | null>(null);
+  const message = url ? S.inviteMessage(firstName, url) : "";
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">{S.inviteHelp}</p>
+      {url ? (
+        <div className="space-y-2">
+          <Input readOnly aria-label={S.inviteTitle} className="h-11 text-sm" value={url} onFocus={(e) => e.currentTarget.select()} />
+          <div className="grid gap-2">
+            <Button type="button" variant="outline" className="h-11" onClick={() => { void navigator.clipboard.writeText(url).then(() => toast.success(S.inviteCopied)); }}>{S.inviteCopy}</Button>
+            <Button asChild className="h-11"><a href={`https://wa.me/${phone.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer">{S.inviteWhatsApp}</a></Button>
+          </div>
+        </div>
+      ) : (
+        <Button type="button" className="h-11 w-full" disabled={pending}
+          onClick={() => run(() => createInviteAction({ clientId }), { refresh: false, onDone: (d) => setUrl(d.url) })}>
+          {S.inviteMake}
+        </Button>
+      )}
+    </div>
   );
 }

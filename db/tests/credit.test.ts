@@ -176,3 +176,32 @@ describe("client feedback", () => {
     });
   });
 });
+
+describe("client invite link", () => {
+  it("operations make a one-time link; the client sets their own password; the link then stops working (D740)", async () => {
+    const { createLead } = await import("../../src/server/services/clients");
+    const { createClientInvite, invitePreview, acceptClientInvite } = await import("../../src/server/services/invites");
+    await inRollback(db, async (tx) => {
+      const now = at("2026-10-19T07:00:00Z");
+      const ops = await staff(tx, "nebiyou@questmeals.demo");
+      const a = await createLead({ db: tx, actor: ops, now }, { firstName: "Invite", lastName: "One", phone: "0955000761", source: "other" });
+      await expect(createClientInvite({ db: tx, actor: await staff(tx, "kitchen@questmeals.demo"), now }, a.id)).rejects.toThrow(ForbiddenError);
+      const first = await createClientInvite({ db: tx, actor: ops, now }, a.id);
+      const second = await createClientInvite({ db: tx, actor: ops, now }, a.id); // a new link replaces the old one
+      const token = (u: string) => u.split("/welcome/")[1];
+      expect(await invitePreview(tx, token(first.url), now)).toBeNull();
+      expect(await invitePreview(tx, token(second.url), now)).toEqual({ firstName: "Invite", phone: "+251955000761" });
+      expect(await invitePreview(tx, token(second.url), at("2026-10-27T07:00:00Z"))).toBeNull(); // 8 days later
+      const stored = await tx.select().from(s.clientInvites).where(eq(s.clientInvites.clientId, a.id));
+      expect(stored).toHaveLength(1);
+      expect(stored[0].tokenHash).not.toContain(token(second.url));
+      await expect(acceptClientInvite(tx, token(second.url), "short", now)).rejects.toThrow(/8 characters/);
+      await expect(acceptClientInvite(tx, "not-a-real-token-not-a-real-token", "a-long-password", now)).rejects.toThrow(/expired or was already used/);
+      expect(await acceptClientInvite(tx, token(second.url), "a-long-password", now)).toEqual({ phone: "+251955000761" });
+      const [c] = await tx.select().from(s.clients).where(eq(s.clients.id, a.id));
+      expect(c.userId).not.toBeNull();
+      await expect(acceptClientInvite(tx, token(second.url), "another-password", now)).rejects.toThrow(/expired or was already used/);
+      await expect(createClientInvite({ db: tx, actor: ops, now }, a.id)).rejects.toThrow(/already has an account/);
+    });
+  });
+});

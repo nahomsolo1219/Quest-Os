@@ -6,7 +6,7 @@ import type { TourDef } from "../types";
 export const ownerTour: TourDef = {
   id: "owner",
   steps: [
-    welcomeStep("owner", "Dagi, Kidus and Fahim run the business here: money, clients, prices and the team. This tour opens each screen you use and shows what to look at."),
+    welcomeStep("owner", "The owners run the business here: money, clients, prices and the team. This tour opens each screen you use and shows what to look at."),
     weekStep,
 
     // Dashboard
