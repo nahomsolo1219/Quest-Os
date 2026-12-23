@@ -2,6 +2,17 @@
 export const S = {
   title: "Settings",
   tabs: { pricing: "Pricing", nutrition: "Nutrition", schedule: "Schedule", payment: "Payment details", packages: "Packages", swaps: "Swap table", areas: "Areas", ingredients: "Ingredients", team: "Team", changes: "Change log" },
+  mealPreview: {
+    title: "Price per meal (preview)",
+    intro: (days: number, drop: string) => `What each meal costs a day on its own, from today's ingredient costs, overheads, margin and VAT. All four together with one delivery a day equal today's ${days}-day price. Delivery is separate: ${drop} a drop. Nothing here changes what clients pay yet.`,
+    size: "Size",
+    slots: { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" },
+    allDay: "All four a day",
+    monthNow: "Today's month price",
+    missing: "An ingredient price is missing.",
+    samplesTitle: (days: number) => `Sample plans: ${days} days, one delivery a day`,
+    meals: "Meals",
+  },
   pricingIntro: "Inputs of the pricing formula. New prices apply at each client's next renewal (prices are locked for 4 months).",
   nutritionIntro: "Calculator and portion-engine defaults. After a change, press Recompute on the profile table.",
   paymentIntro: "Where clients send money. These details are printed on every quote the team sends.",
