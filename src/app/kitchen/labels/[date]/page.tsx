@@ -42,16 +42,16 @@ export default async function LabelsPage({ params, searchParams }: { params: Pro
 
   // One group per client (breakfast to snack in a row), or one per meal (every client's breakfast together). In print
   // each group is its own 3-across grid, so a group always starts on a new row and sheets can be cut per group.
-  const groups: { key: string; title: string; side: string; allergy: string | null; rows: LabelRow[] }[] = [];
+  const groups: { key: string; title: string; side: string; allergy: string | null; note: string | null; rows: LabelRow[] }[] = [];
   if (byMeal) {
     for (const slot of SLOTS) {
       const rows = list.filter((l) => l.slot === slot);
-      if (rows.length) groups.push({ key: slot, title: SLOT_LABEL[slot]!, side: S.labelsCount(rows.length), allergy: null, rows });
+      if (rows.length) groups.push({ key: slot, title: SLOT_LABEL[slot]!, side: S.labelsCount(rows.length), allergy: null, note: null, rows });
     }
   } else {
     for (const l of list) {
       let g = groups.find((x) => x.key === l.clientId);
-      if (!g) { g = { key: l.clientId, title: l.name, side: l.profileLabel, allergy: l.allergyNote, rows: [] }; groups.push(g); }
+      if (!g) { g = { key: l.clientId, title: l.name, side: l.profileLabel, allergy: l.allergyNote, note: l.kitchenNote, rows: [] }; groups.push(g); }
       g.rows.push(l);
     }
   }
@@ -79,6 +79,7 @@ export default async function LabelsPage({ params, searchParams }: { params: Pro
                   {byMeal ? null : g.allergy
                     ? <span className="rounded-full bg-danger/10 px-2.5 py-0.5 text-sm font-bold text-danger">{g.allergy}</span>
                     : <span className="text-sm text-muted-foreground">{S.labelsNoAllergy}</span>}
+                  {g.note ? <p className="basis-full whitespace-pre-line text-sm font-medium"><span className="font-bold">{S.kitchenNote}:</span> {g.note}</p> : null}
                 </div>
                 <div className={`label-sheet grid grid-cols-1 gap-2 sm:grid-cols-2 ${byMeal ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
                   {g.rows.map((l, i) => <LabelCard key={`${l.clientId}|${l.serviceDate}|${l.slot}|${i}`} l={l} />)}
