@@ -22,6 +22,7 @@ const schema = z.object({
   landmark: z.string(),
   allergies: z.string(),
   dislikes: z.string(),
+  kitchenNote: z.string().max(1000, "Keep the kitchen note under 1,000 characters."),
   healthConditions: z.string(),
   bodyRecomp: z.boolean(),
   sex: z.string(),
@@ -39,7 +40,7 @@ export type ProfileDefaults = {
   firstName: string; lastName: string; address: string | null; areaId: string | null; landmark: string | null;
   allergies: string[]; dislikes: string[]; sex: string | null; age: number | null; weightG: number | null; heightCm: number | null;
   activity: string | null; goal: string | null; checkInWeekday: number | null; fasting: string;
-  healthConditions: string[]; bodyRecomp: boolean;
+  healthConditions: string[]; bodyRecomp: boolean; kitchenNote?: string | null;
 };
 
 const splitList = (v: string) => v.split(",").map((x) => x.trim()).filter(Boolean);
@@ -49,7 +50,7 @@ const orNull = <T extends string>(v: string) => (v === "" ? null : (v as T));
 export function toUpdateFields(v: Values) {
   return {
     firstName: v.firstName, lastName: v.lastName, address: v.address || null, areaId: v.areaId || null, landmark: v.landmark || null,
-    allergies: splitList(v.allergies), dislikes: splitList(v.dislikes),
+    allergies: splitList(v.allergies), dislikes: splitList(v.dislikes), kitchenNote: v.kitchenNote.trim() || null,
     healthConditions: splitList(v.healthConditions), bodyRecomp: v.bodyRecomp,
     sex: orNull<"male" | "female">(v.sex), age: v.age ? Math.round(Number(v.age)) : null,
     weightG: v.weightKg ? Math.round(Number(v.weightKg) * 1000) : null, heightCm: v.heightCm ? Math.round(Number(v.heightCm)) : null,
@@ -88,7 +89,7 @@ export function ClientProfileForm({ clientId, defaults, areas, mode = "full", su
       weightKg: defaults.weightG ? String(defaults.weightG / 1000) : "", heightCm: defaults.heightCm?.toString() ?? "",
       activity: defaults.activity ?? "", goal: defaults.goal ?? "", checkInWeekday: defaults.checkInWeekday?.toString() ?? "",
       fasting: defaults.fasting || "none",
-      healthConditions: defaults.healthConditions.join(", "), bodyRecomp: defaults.bodyRecomp,
+      healthConditions: defaults.healthConditions.join(", "), bodyRecomp: defaults.bodyRecomp, kitchenNote: defaults.kitchenNote ?? "",
     },
   });
   const err = form.formState.errors;
@@ -128,6 +129,10 @@ export function ClientProfileForm({ clientId, defaults, areas, mode = "full", su
       <div className="grid gap-4 sm:grid-cols-2">
         {field("allergies", S.allergies, { placeholder: S.listHint })}
         {field("dislikes", S.dislikes, { placeholder: S.listHint })}
+        <div className="sm:col-span-2">
+          {field("kitchenNote", S.kitchenNote, { placeholder: S.kitchenNoteHint })}
+          <p className="mt-1 text-xs text-muted-foreground">{S.kitchenNoteHelp}</p>
+        </div>
         <div className="sm:col-span-2">
           {field("healthConditions", S.healthConditions, { placeholder: S.healthConditionsHint })}
           <p className="mt-1 text-xs text-muted-foreground">{S.healthConditionsNote}</p>

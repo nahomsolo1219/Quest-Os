@@ -132,3 +132,18 @@ describe("client phone", () => {
     });
   });
 });
+
+describe("kitchen note", () => {
+  it("the nutritionist saves a client's kitchen note; blank clears it (D738)", async () => {
+    const { createLead, updateClient } = await import("../../src/server/services/clients");
+    await inRollback(db, async (tx) => {
+      const now = at("2026-10-19T07:00:00Z");
+      const nutri = await staff(tx, "nutritionist@questmeals.demo");
+      const a = await createLead({ db: tx, actor: nutri, now }, { firstName: "Note", lastName: "One", phone: "0955000751", source: "other" });
+      await updateClient({ db: tx, actor: nutri, now }, a.id, { kitchenNote: "  Less carrot. Always pack the sauce.  " });
+      expect((await tx.select().from(s.clients).where(eq(s.clients.id, a.id)))[0].kitchenNote).toBe("Less carrot. Always pack the sauce.");
+      await updateClient({ db: tx, actor: nutri, now }, a.id, { kitchenNote: "  " });
+      expect((await tx.select().from(s.clients).where(eq(s.clients.id, a.id)))[0].kitchenNote).toBeNull();
+    });
+  });
+});

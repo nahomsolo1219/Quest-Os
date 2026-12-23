@@ -41,6 +41,7 @@ const updateSchema = z.object({
     areaId: z.uuid().nullable().optional(),
     landmark: z.string().max(200).nullable().optional(),
     notes: z.string().max(4000).nullable().optional(),
+    kitchenNote: z.string().max(1000).nullable().optional(),
     allergies: list.optional(),
     dislikes: list.optional(),
     healthConditions: list.optional(),

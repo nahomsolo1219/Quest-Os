@@ -270,6 +270,7 @@ export type ClientUpdate = Partial<{
   areaId: string | null;
   landmark: string | null;
   notes: string | null;
+  kitchenNote: string | null;
   allergies: string[];
   dislikes: string[];
   healthConditions: string[];
@@ -306,7 +307,7 @@ export async function updateClient(ctx: Ctx, clientId: string, fields: ClientUpd
   if (next.lastName !== undefined && !next.lastName.trim()) throw new ServiceError("Last name cannot be empty.");
   if (next.firstName) next.firstName = next.firstName.trim();
   if (next.lastName) next.lastName = next.lastName.trim();
-  for (const k of ["address", "landmark", "notes"] as const) if (typeof next[k] === "string") next[k] = (next[k] as string).trim() || null;
+  for (const k of ["address", "landmark", "notes", "kitchenNote"] as const) if (typeof next[k] === "string") next[k] = (next[k] as string).trim() || null;
   if (next.allergies) next.allergies = cleanList(next.allergies);
   if (next.dislikes) next.dislikes = cleanList(next.dislikes);
   if (next.healthConditions) next.healthConditions = cleanList(next.healthConditions);

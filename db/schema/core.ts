@@ -73,6 +73,8 @@ export const clients = pgTable(
     communityMutedUntil: tstz("community_muted_until"),
     endedAt: date("ended_at", { mode: "string" }),
     notes: text("notes"),
+    /** standing cooking and packing notes for this client; the kitchen sees them (D738) */
+    kitchenNote: text("kitchen_note"),
     isDemo: isDemo(),
     ...timestamps(),
   },
