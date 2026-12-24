@@ -11,6 +11,15 @@ export const S = {
   ctaApp: "Go to my app",
   signIn: "Sign in",
   heroNote: "The calculator takes one minute. No sign-up needed.",
+  factsLabel: "Quest Meals in numbers",
+  facts: (dishes: number | null) => [
+    ...(dishes ? [{ value: String(dishes), label: "dishes on the menu this week" }] : []),
+    { value: "7", label: "days a week, Sundays included" },
+    { value: "6", label: "portion plans, from S to L" },
+    { value: "2 to 4", label: "meals a day, you choose" },
+  ],
+  weekTitle: "See your week",
+  weekIntro: "This is the real menu for this week. Pick your goal, a size and a day to see what lands in your boxes.",
   howTitle: "How it works",
   steps: [
     { title: "Find your calories", text: "Answer six quick questions. The calculator gives your daily calories, your protein and your meal size." },

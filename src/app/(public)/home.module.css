@@ -1,0 +1,42 @@
+/* Home page motion (D742). One intro sequence in the hero, then quiet reveals as sections scroll in.
+   Only opacity and transform are animated, so it stays smooth on slow phones. */
+.headline {
+  font-weight: 800; color: #11301A;
+  font-size: clamp(2.5rem, 6.2vw, 4.25rem); line-height: 1; letter-spacing: -0.04em;
+  max-width: 12em; text-wrap: balance;
+}
+@media (min-width: 640px) { .headline { max-width: 15em; } }
+.lede { margin-top: 1.1rem; max-width: 32em; font-size: 1.125rem; line-height: 1.55; text-wrap: pretty; }
+
+.word { display: inline-block; opacity: 0; animation: rise 0.65s cubic-bezier(.2,.8,.2,1) forwards; animation-delay: calc(0.15s + var(--i) * 0.07s); will-change: transform, opacity; }
+.slaps { position: relative; display: inline-block; isolation: isolate; }
+.slaps::after { content: ""; position: absolute; left: -0.08em; right: -0.08em; bottom: 0.06em; height: 0.32em; z-index: -1; border-radius: 0.1em; background: #8BC53F; transform: scaleX(0); transform-origin: left; animation: swipe 0.45s cubic-bezier(.2,.8,.2,1) 0.95s forwards; }
+.in { opacity: 0; animation: fadeUp 0.6s cubic-bezier(.2,.8,.2,1) forwards; animation-delay: calc(0.75s + var(--i, 0) * 0.1s); }
+
+.ring { stroke-dasharray: 100; stroke-dashoffset: 100; transform-origin: 50% 50%; animation: ringDraw 1.5s cubic-bezier(.2,.8,.2,1) 0.05s forwards; }
+.leaf { opacity: 0; transform-origin: 0 0; transform-box: fill-box; animation: grow 0.9s cubic-bezier(.3,1.3,.5,1) 0.9s forwards, sway 7s ease-in-out 2.2s infinite; }
+
+/* Scroll reveal: .reveal waits, .shown plays once */
+.reveal { opacity: 0; transform: translateY(18px); }
+.shown { opacity: 1; transform: none; transition: opacity 0.6s cubic-bezier(.2,.8,.2,1), transform 0.6s cubic-bezier(.2,.8,.2,1); transition-delay: calc(var(--i, 0) * 80ms); }
+
+/* Week explorer: the dish list eases in each time the choice changes */
+.swap { animation: swap 0.28s cubic-bezier(.2,.8,.2,1) both; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(0.55em); } to { opacity: 1; transform: none; } }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes swipe { to { transform: scaleX(1); } }
+@keyframes ringDraw { from { stroke-dashoffset: 100; transform: rotate(-90deg) scale(0.94); } to { stroke-dashoffset: 0; transform: none; } }
+@keyframes grow { from { opacity: 0; transform: scale(0.4) rotate(-25deg); } to { opacity: 1; transform: none; } }
+@keyframes sway { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(5deg); } }
+@keyframes swap { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .word, .in, .leaf, .swap { animation: none; opacity: 1; }
+  .slaps::after { animation: none; transform: none; }
+  .ring { animation: none; stroke-dashoffset: 0; }
+  .reveal { opacity: 1; transform: none; }
+  .shown { transition: none; }
+}
+/* Without JavaScript nothing would ever add .shown, so show everything */
+@media (scripting: none) { .reveal { opacity: 1; transform: none; } }
