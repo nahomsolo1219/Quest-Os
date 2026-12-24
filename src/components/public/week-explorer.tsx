@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import styles from "@/app/(public)/home.module.css";
 import type { PublicDish } from "@/server/services/public-menu";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -9,6 +10,33 @@ const SLOT: Record<string, string> = { breakfast: "Breakfast", lunch: "Lunch", d
 const GOALS = [{ v: "LEAN", label: "Lose fat" }, { v: "BUILD", label: "Build muscle" }] as const;
 const SIZES = ["S", "M", "L"] as const;
 const n = (x: number) => x.toLocaleString("en-US");
+
+/** Counts smoothly from the last value to the new one (about a third of a second). Jumps when motion is reduced. */
+function useTween(target: number): number {
+  const [value, setValue] = useState(target);
+  const from = useRef(target);
+  useEffect(() => {
+    const start = from.current;
+    if (start === target) return;
+    if (typeof window === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { from.current = target; setValue(target); return; }
+    let raf = 0;
+    const t0 = performance.now();
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - t0) / 360);
+      const eased = 1 - Math.pow(1 - k, 3);
+      const v = Math.round(start + (target - start) * eased);
+      from.current = v;
+      setValue(v);
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target]);
+  return value;
+}
+function Count({ value }: { value: number }) {
+  return <>{n(useTween(value))}</>;
+}
 
 function Segmented<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: readonly { v: T; label: string }[] }) {
   return (
@@ -44,12 +72,12 @@ export function WeekExplorer({ profiles, today }: { profiles: Record<string, Pub
   ];
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] lg:gap-12">
-      <div className="min-w-0 space-y-5">
+      <div className="flex min-w-0 flex-col gap-6">
         <Segmented label="Your goal" value={goal} onChange={setGoal} options={GOALS} />
         <Segmented label="Meal size" value={size} onChange={setSize} options={SIZES.map((s) => ({ v: s, label: s }))} />
-        <div aria-live="polite" className="rounded-3xl bg-[#11301A] p-5 text-[#F3F9EB] sm:p-6">
+        <div className="rounded-3xl bg-[#11301A] p-5 text-[#F3F9EB] sm:p-6">
           <p className="text-sm font-semibold text-[#C9DCBE]">{DAY_NAMES[day]}, the whole day</p>
-          <p className="mt-1 text-5xl font-extrabold leading-none tracking-tight tabular-nums">{n(total.kcal)}<span className="ml-2 text-lg font-bold text-[#C9DCBE]">kcal</span></p>
+          <p className="mt-1 text-5xl font-extrabold leading-none tracking-tight tabular-nums"><Count value={total.kcal} /><span className="ml-2 text-lg font-bold text-[#C9DCBE]">kcal</span></p>
           <div className="mt-5 flex h-3 w-full gap-0.5 overflow-hidden rounded-full" role="img" aria-label={bars.map((b) => `${b.label} ${Math.round(b.share * 100)}%`).join(", ")}>
             {bars.map((b) => <span key={b.label} className="h-full transition-[width] duration-500 ease-out" style={{ width: `${b.share * 100}%`, background: b.label === "Protein" ? "#F3F9EB" : b.color }} />)}
           </div>
@@ -57,24 +85,24 @@ export function WeekExplorer({ profiles, today }: { profiles: Record<string, Pub
             {bars.map((b) => (
               <div key={b.label}>
                 <dt className="flex items-center gap-1.5 text-sm text-[#C9DCBE]"><span aria-hidden className="size-2.5 rounded-full" style={{ background: b.label === "Protein" ? "#F3F9EB" : b.color }} />{b.label}</dt>
-                <dd className="text-2xl font-extrabold tabular-nums">{n(b.grams)}<span className="text-base font-bold"> g</span></dd>
+                <dd className="text-2xl font-extrabold tabular-nums"><Count value={b.grams} /><span className="text-base font-bold"> g</span></dd>
               </div>
             ))}
           </dl>
         </div>
-        <p className="text-sm text-[#2E3830]/75">This is the standard portion for that size. Our nutritionist sets yours on your first call.</p>
+        <p className="-mt-2 text-sm text-[#2E3830]/75">This is the standard portion for that size. Our nutritionist sets yours on your first call.</p>
       </div>
 
       <div className="min-w-0">
-        <div role="tablist" aria-label="Day of the week" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
+        <div role="tablist" aria-label="Day of the week" className="flex gap-1">
           {DAYS.map((d, i) => (
             <button key={d} type="button" role="tab" aria-selected={day === i} aria-controls="week-panel" onClick={() => setDay(i)}
-              className={`min-h-11 min-w-11 flex-1 rounded-full px-2 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#11301A] ${day === i ? "bg-[#8BC53F] text-[#11301A]" : "bg-[#11301A]/8 text-[#11301A] hover:bg-[#11301A]/15"}`}>
+              className={`min-h-11 min-w-0 flex-1 rounded-full px-1 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#11301A] ${day === i ? "bg-[#8BC53F] text-[#11301A]" : "bg-[#11301A]/8 text-[#11301A] hover:bg-[#11301A]/15"}`}>
               {d}{i === today ? <span className="sr-only"> (today)</span> : null}
             </button>
           ))}
         </div>
-        <ul id="week-panel" role="tabpanel" aria-label={DAY_NAMES[day]} className="mt-4 divide-y divide-[#11301A]/12 rounded-3xl bg-[#FDFEFB] ring-1 ring-[#11301A]/10">
+        <ul id="week-panel" role="tabpanel" aria-live="polite" aria-label={DAY_NAMES[day]} key={`${goal}-${size}-${day}`} className={`${styles.swap} mt-4 divide-y divide-[#11301A]/12 rounded-3xl bg-[#FDFEFB] ring-1 ring-[#11301A]/10`}>
           {dishes.map((d) => (
             <li key={d.slot + d.name} className="flex flex-col gap-1 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:p-5">
               <div className="min-w-0">
