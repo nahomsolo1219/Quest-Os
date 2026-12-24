@@ -74,6 +74,19 @@ describe("Gena tsom menu", () => {
       const billed = await tx.select().from(s.invoices).where(and(eq(s.invoices.clientId, c.id), eq(s.invoices.status, "issued")));
       expect(billed.every((i) => i.periodEnd < "2026-10-20" || i.periodStart > "2026-10-22" || i.id === q.invoice.id)).toBe(true);
       await expect(cookForClientOnDays({ db: tx, actor: owner, now: monEve }, { clientId: c.id, dates, reason: "again" })).rejects.toThrow(/already on the production sheet/);
+      // bonus days after the plan's last day (D746): the plan end moves and the days are cooked free
+      const { addBonusDays } = await import("../../src/server/services/bonus-days");
+      const [sub0] = await tx.select().from(s.subscriptions).where(eq(s.subscriptions.clientId, c.id));
+      await tx.update(s.subscriptions).set({ endDate: "2026-10-22", status: "ended" }).where(eq(s.subscriptions.id, sub0.id));
+      await tx.update(s.clients).set({ status: "ended" }).where(eq(s.clients.id, c.id));
+      const bonus = { clientId: c.id, dates: ["2026-10-23", "2026-10-24"], reason: "Two bonus days" };
+      expect(await addBonusDays(tx, at("2026-10-22T19:30:00Z"), bonus)).toMatch(/^added 2026-10-23, 2026-10-24 \(\d+ meals\)$/);
+      const [sub1] = await tx.select().from(s.subscriptions).where(eq(s.subscriptions.id, sub0.id));
+      expect([sub1.endDate, sub1.status]).toEqual(["2026-10-24", "active"]);
+      expect((await tx.select().from(s.orderDays).where(and(eq(s.orderDays.clientId, c.id), inArray(s.orderDays.serviceDate, bonus.dates)))).length).toBe(2);
+      expect(await addBonusDays(tx, at("2026-10-22T19:40:00Z"), bonus)).toMatch(/already on the production sheet/); // safe to run again
+      expect(await addBonusDays(tx, at("2026-10-27T07:00:00Z"), bonus)).toMatch(/have passed/);
+      expect(await addBonusDays(tx, at("2026-10-22T19:30:00Z"), { ...bonus, clientId: "00000000-0000-4000-8000-000000000000" })).toMatch(/not in this database/);
       // a day shortly before the plan starts is allowed (served while the plan is being set up); far outside is not
       const [other] = await tx.insert(s.clients).values({ firstName: "Early", lastName: "Bird", phone: "+251955000732", status: "lead", sex: "female", age: 39, weightG: 89000,
         heightCm: 162, activity: "light", goal: "lean" }).returning();
