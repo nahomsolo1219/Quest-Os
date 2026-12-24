@@ -5,6 +5,10 @@ import { ContactLinks } from "@/components/public/contact-links";
 import { WhatsAppBubble } from "@/components/public/whatsapp-bubble";
 import { Logo } from "@/components/shell/logo";
 import { whatsappUrl } from "@/lib/contact";
+import { db } from "@db/client";
+import { WeekExplorer } from "@/components/public/week-explorer";
+import { addisDate, isoWeekday } from "@/domain/time";
+import { publicWeekMenu } from "@/server/services/public-menu";
 import { getActor } from "@/server/session";
 import { homePathFor } from "@/server/authz";
 import styles from "./coming-soon/experience.module.css";
@@ -32,7 +36,9 @@ const primaryBtn = "inline-flex min-h-13 items-center justify-center gap-2 round
 const quietBtn = "inline-flex min-h-13 items-center justify-center gap-2 rounded-full border-2 border-[#11301A]/25 bg-[#F3F9EB]/70 px-7 text-base font-bold text-[#11301A] hover:border-[#11301A]/50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#11301A]";
 
 export default async function Home() {
-  const actor = await getActor();
+  const now = new Date();
+  const [actor, week] = await Promise.all([getActor(), publicWeekMenu(db, now)]);
+  const facts = S.facts(week?.dishCount ?? null);
   return (
     <main className="relative overflow-x-clip bg-[#E4DFD0] text-[#2E3830]">
       <section className="relative">
@@ -60,6 +66,25 @@ export default async function Home() {
           </div>
         </div>
       </section>
+
+      <section aria-label={S.factsLabel} className="bg-[#11301A] text-[#F3F9EB]">
+        <dl className="mx-auto grid w-full max-w-6xl grid-cols-2 gap-x-6 gap-y-6 px-4 py-8 sm:px-8 lg:grid-cols-4">
+          {facts.map((f) => (
+            <div key={f.label} className="flex flex-col-reverse">
+              <dt className="text-sm text-[#C9DCBE]">{f.label}</dt>
+              <dd className="text-4xl font-extrabold leading-none tracking-tight tabular-nums text-[#8BC53F]">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      {week ? (
+        <section aria-labelledby="week" className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-8 sm:py-20">
+          <h2 id="week" className="text-3xl font-extrabold tracking-tight text-[#11301A] sm:text-4xl">{S.weekTitle}</h2>
+          <p className="mt-2 max-w-2xl text-lg leading-relaxed">{S.weekIntro}</p>
+          <div className="mt-8"><WeekExplorer profiles={week.profiles} today={isoWeekday(addisDate(now)) - 1} /></div>
+        </section>
+      ) : null}
 
       <section aria-labelledby="how" className="bg-[#F3F9EB]">
         <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-8 sm:py-20">
