@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bmr, goalKcal, macroGrams, macroTargets, pickSize, profileOf, sizeAndGoalOf, suggestNutrition, tdee } from "./nutrition";
+import { bmr, goalKcal, goalTimeline, timelineLabel, macroGrams, macroTargets, pickSize, profileOf, sizeAndGoalOf, suggestNutrition, tdee } from "./nutrition";
 import { DEFAULT_NUTRITION as N } from "./settings";
 
 describe("BMR and TDEE (Mifflin-St Jeor)", () => {
@@ -62,5 +62,28 @@ describe("macros", () => {
     expect(profileOf("S", "build")).toBe("S_BUILD");
     expect(profileOf("L", "lean")).toBe("L_LEAN");
     expect(sizeAndGoalOf("M_BUILD")).toEqual({ size: "M", goal: "build" });
+  });
+});
+
+describe("goalTimeline — the calculator's target weight estimate (D745)", () => {
+  const base = { weightKg: 103, heightCm: 177, goal: "lean" as const };
+  it("losing: 0.5 to 1% of body weight a week, at most 1 kg", () => {
+    const t = goalTimeline({ ...base, targetKg: 85 });
+    expect(t).toEqual({ kind: "ok", direction: "lose", kg: 18, weeksMin: 18, weeksMax: 35 }); // 1 kg and 0.515 kg a week
+    if (t.kind === "ok") expect(timelineLabel(t)).toBe("about 4 to 8 months");
+    const small = goalTimeline({ weightKg: 62, heightCm: 165, goal: "lean", targetKg: 58 });
+    expect(small).toEqual({ kind: "ok", direction: "lose", kg: 4, weeksMin: 7, weeksMax: 13 }); // 0.62 and 0.31 kg a week
+  });
+  it("gaining: 0.25 to 0.5 kg a week", () => {
+    const t = goalTimeline({ weightKg: 70, heightCm: 180, goal: "build", targetKg: 75 });
+    expect(t).toEqual({ kind: "ok", direction: "gain", kg: 5, weeksMin: 10, weeksMax: 20 });
+    if (t.kind === "ok") expect(timelineLabel(t)).toBe("about 2 to 5 months");
+  });
+  it("gives no timeline without a target, for a target under a healthy weight, or one that contradicts the goal", () => {
+    expect(goalTimeline({ ...base, targetKg: null }).kind).toBe("none");
+    expect(goalTimeline({ ...base, targetKg: 102.5 }).kind).toBe("none");
+    expect(goalTimeline({ weightKg: 60, heightCm: 170, goal: "lean", targetKg: 50 }).kind).toBe("too_low"); // BMI 17.3
+    expect(goalTimeline({ ...base, targetKg: 110 }).kind).toBe("mismatch");
+    expect(goalTimeline({ weightKg: 70, heightCm: 180, goal: "build", targetKg: 65 }).kind).toBe("mismatch");
   });
 });

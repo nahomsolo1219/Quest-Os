@@ -189,6 +189,9 @@ describe("calculator lead", () => {
       const [c] = await tx.select().from(s.clients).where(eq(s.clients.phone, "+251955000771"));
       expect(c).toMatchObject({ firstName: "Calc", lastName: "Lead", status: "lead", sex: "male", age: 31, weightG: 103000, heightCm: 177, activity: "light", goal: "lean" });
       expect(c.leadNotes).toContain("Calculator (questaddis.com) · size M, 2,100 kcal target");
+      await calculatorLead(anon, { name: "Target Lead", phone: "0955000772", body, result: { size: "M", targetKcal: 2100 }, targetKg: 85, reason: "event" });
+      const [t] = await tx.select().from(s.clients).where(eq(s.clients.phone, "+251955000772"));
+      expect(t.leadNotes).toBe("Calculator (questaddis.com) · size M, 2,100 kcal target, goal lean · now 103 kg, wants 85 kg (about 4 to 8 months) · why: for an event coming up");
       const notes = await tx.select().from(s.notifications).where(eq(s.notifications.kind, "calculator_lead"));
       expect(notes.length).toBeGreaterThan(0);
       expect(notes[0].link).toBe(`/staff/clients/${c.id}`);

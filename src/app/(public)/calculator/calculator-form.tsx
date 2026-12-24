@@ -13,7 +13,7 @@ import { ChoiceGroup } from "@/components/public/choice-group";
 import { ACTIVITY_LABELS, GOAL_LABELS, SEX_LABELS, SIZE_LABELS } from "@/components/public/labels";
 import { NativeSelect } from "@/components/client/native-select";
 import { FieldError } from "@/components/client/field-error";
-import { suggestNutrition, type NutritionSuggestion } from "@/domain/nutrition";
+import { GOAL_REASONS, goalTimeline, suggestNutrition, timelineLabel, type GoalReason, type NutritionSuggestion } from "@/domain/nutrition";
 import type { NutritionSettings } from "@/domain/settings";
 import { ACTIVITIES, GOALS, SEXES } from "@/domain/types";
 import { PhoneInput } from "@/components/public/phone-input";
@@ -32,8 +32,11 @@ type Body = z.infer<typeof bodySchema>;
 
 export function CalculatorForm({ nutrition }: { nutrition: NutritionSettings }) {
   const form = useForm<Body>({ resolver: zodResolver(bodySchema), defaultValues: { activity: "moderate" } });
-  const [result, setResult] = useState<{ body: Body; s: NutritionSuggestion } | null>(null);
+  const [result, setResult] = useState<{ body: Body; targetKg: number | null; s: NutritionSuggestion } | null>(null);
+  const [target, setTarget] = useState("");
+  const [targetError, setTargetError] = useState<string | null>(null);
   // the gate (D744): the result shows once the visitor has left a name and WhatsApp number
+  const [reason, setReason] = useState<GoalReason | null>(null);
   const [unlocked, setUnlocked] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -47,14 +50,20 @@ export function CalculatorForm({ nutrition }: { nutrition: NutritionSettings }) 
     if (result && window.matchMedia("(max-width: 1023px)").matches) resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [result, unlocked]);
 
-  const onSubmit = form.handleSubmit((body) => setResult({ body, s: suggestNutrition(body, nutrition) }));
+  const onSubmit = form.handleSubmit((body) => {
+    // target weight is optional: empty means none
+    const t = target.trim() === "" ? null : Number(target);
+    if (t !== null && (!Number.isFinite(t) || t < 30 || t > 250)) { setTargetError(S.targetError); return; }
+    setTargetError(null);
+    setResult({ body, targetKg: t, s: suggestNutrition(body, nutrition) });
+  });
 
   function openGate(ev: React.FormEvent) {
     ev.preventDefault();
     if (!result) return;
     setGateError(null);
     start(async () => {
-      const r = await calculatorLeadAction({ name, phone, body: result.body, result: { size: result.s.size, targetKcal: result.s.targetKcal }, website });
+      const r = await calculatorLeadAction({ name, phone, body: result.body, result: { size: result.s.size, targetKcal: result.s.targetKcal }, targetKg: result.targetKg, reason, website });
       if (r.ok) setUnlocked(true); else setGateError(r.error);
     });
   }
@@ -65,7 +74,7 @@ export function CalculatorForm({ nutrition }: { nutrition: NutritionSettings }) 
         <ChoiceGroup name="sex" legend={S.sex} value={form.watch("sex")} onChange={(v) => form.setValue("sex", v, { shouldValidate: true })}
           options={SEXES.map((v) => ({ value: v, label: SEX_LABELS[v] }))} />
         <FieldError message={e.sex?.message} />
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <Label htmlFor="age">{S.age}</Label>
             <Input id="age" type="number" inputMode="numeric" className="h-11" {...form.register("age", { valueAsNumber: true })} />
@@ -78,8 +87,12 @@ export function CalculatorForm({ nutrition }: { nutrition: NutritionSettings }) 
             <Label htmlFor="heightCm">{S.height}</Label>
             <Input id="heightCm" type="number" inputMode="numeric" className="h-11" {...form.register("heightCm", { valueAsNumber: true })} />
           </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="targetKg">{S.targetWeight}</Label>
+            <Input id="targetKg" type="number" inputMode="decimal" step="0.1" className="h-11" placeholder={S.optionalPlaceholder} value={target} onChange={(ev) => setTarget(ev.target.value)} />
+          </div>
         </div>
-        <FieldError message={e.age?.message ?? e.weightKg?.message ?? e.heightCm?.message} />
+        <FieldError message={e.age?.message ?? e.weightKg?.message ?? e.heightCm?.message ?? targetError ?? undefined} />
         <div className="space-y-1.5">
           <Label htmlFor="activity">{S.activity}</Label>
           <NativeSelect id="activity" className="bg-card" {...form.register("activity")}>
@@ -89,6 +102,17 @@ export function CalculatorForm({ nutrition }: { nutrition: NutritionSettings }) 
         <ChoiceGroup name="goal" legend={S.goal} value={form.watch("goal")} onChange={(v) => form.setValue("goal", v, { shouldValidate: true })}
           options={GOALS.map((g) => ({ value: g, label: GOAL_LABELS[g].title, hint: GOAL_LABELS[g].hint }))} />
         <FieldError message={e.goal?.message} />
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">{S.reasonLegend(form.watch("goal"))} <span className="font-normal text-muted-foreground">{S.optional}</span></legend>
+          <div className="flex flex-wrap gap-2">
+            {GOAL_REASONS.map((r) => (
+              <button key={r} type="button" aria-pressed={reason === r} onClick={() => setReason(reason === r ? null : r)}
+                className={`min-h-11 rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${reason === r ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-accent"}`}>
+                {S.reasons[r]}
+              </button>
+            ))}
+          </div>
+        </fieldset>
         <Button type="submit" className="h-12 w-full text-base">{S.calculate}</Button>
       </form>
 
@@ -115,6 +139,21 @@ export function CalculatorForm({ nutrition }: { nutrition: NutritionSettings }) 
         <section ref={resultRef} aria-live="polite" className="scroll-mt-4 space-y-4 rounded-2xl border bg-card p-4 shadow-sm sm:p-6 lg:sticky lg:top-6">
           <h2 className="text-lg font-bold text-primary">{S.resultTitle}</h2>
           <p className="rounded-lg bg-success-soft p-3 text-sm font-medium text-success">{S.sentNote}</p>
+          {(() => {
+            const t = goalTimeline({ weightKg: result.body.weightKg, targetKg: result.targetKg, heightCm: result.body.heightCm, goal: result.body.goal });
+            if (t.kind === "none") return null;
+            return (
+              <div className="rounded-xl border-2 border-lime/60 bg-accent p-4">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{S.timelineTitle(result.targetKg!)}</p>
+                {t.kind === "ok" ? (
+                  <>
+                    <p className="stat-number mt-1 text-3xl">{timelineLabel(t)}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{S.timelineNote(t.kg, t.direction)}</p>
+                  </>
+                ) : <p className="mt-1 text-sm">{t.kind === "too_low" ? S.timelineTooLow : S.timelineMismatch}</p>}
+              </div>
+            );
+          })()}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{S.tdee}</p>
