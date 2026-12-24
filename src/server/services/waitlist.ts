@@ -4,6 +4,7 @@ import { and, count, eq, like, sql } from "drizzle-orm";
 import { areas, clients } from "@db/schema";
 import { can, ForbiddenError } from "@/server/authz";
 import { normalizeEthiopianPhone } from "@/domain/phone";
+import { goalTimeline, timelineLabel, type GoalReason } from "@/domain/nutrition";
 import type { Activity, Goal, Sex } from "@/domain/types";
 import { ServiceError, type Ctx } from "./context";
 import { notify, userIdsWithRoles } from "./notifications";
@@ -71,7 +72,11 @@ export type CalculatorLeadInput = {
   phone: string;
   body: { sex: Sex; age: number; weightKg: number; heightCm: number; activity: Activity; goal: Goal };
   result: { size: string; targetKcal: number };
+  targetKg?: number | null;
+  reason?: GoalReason | null;
 };
+
+const REASON_NOTE: Record<GoalReason, string> = { health: "to feel healthier", confidence: "to look and feel confident", event: "for an event coming up", performance: "for sport or the gym", other: "other reason" };
 
 /**
  * The public calculator's gate (D744): the visitor leaves a name and WhatsApp number before seeing their result and
@@ -85,7 +90,12 @@ export async function calculatorLead(ctx: Ctx, input: CalculatorLeadInput): Prom
   const [firstName, ...rest] = input.name.trim().split(/\s+/);
   if (!firstName) throw new ServiceError("Enter your name.");
   const b = input.body;
-  const summary = `size ${input.result.size}, ${Math.round(input.result.targetKcal).toLocaleString("en-US")} kcal target, goal ${b.goal}`;
+  const t = goalTimeline({ weightKg: b.weightKg, targetKg: input.targetKg, heightCm: b.heightCm, goal: b.goal });
+  const summary = [
+    `size ${input.result.size}, ${Math.round(input.result.targetKcal).toLocaleString("en-US")} kcal target, goal ${b.goal}`,
+    input.targetKg ? `now ${b.weightKg} kg, wants ${input.targetKg} kg${t.kind === "ok" ? ` (${timelineLabel(t)})` : t.kind === "too_low" ? " (low for their height: talk it through)" : ""}` : "",
+    input.reason ? `why: ${REASON_NOTE[input.reason]}` : "",
+  ].filter(Boolean).join(" · ");
   const [row] = await ctx.db.insert(clients).values({
     firstName, lastName: rest.join(" "), phone, status: "lead", leadSource: "other",
     leadNotes: `Calculator (questaddis.com) · ${summary}`,

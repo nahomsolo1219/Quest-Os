@@ -100,3 +100,45 @@ export function sizeAndGoalOf(profile: Profile): { size: Size; goal: Goal } {
   const [size, goal] = profile.split("_");
   return { size: size as Size, goal: goal.toLowerCase() as Goal };
 }
+
+// ── Target weight on the public calculator (D745) ───────────────────────────────────────────────────────────────────
+
+/** Reasons a visitor can pick for their goal on the public calculator. Kept non-medical on purpose. */
+export const GOAL_REASONS = ["health", "confidence", "event", "performance", "other"] as const;
+export type GoalReason = (typeof GOAL_REASONS)[number];
+
+export type GoalTimeline =
+  | { kind: "none" } // no target given, or already there
+  | { kind: "too_low" } // the target would be under a healthy weight for their height: no timeline is shown
+  | { kind: "mismatch" } // target points the other way from the goal (e.g. Lean but heavier): no timeline
+  | { kind: "ok"; direction: "lose" | "gain"; kg: number; weeksMin: number; weeksMax: number };
+
+/** Lowest BMI we show a timeline for. Below this the nutritionist talks it through instead. */
+export const MIN_HEALTHY_BMI = 18.5;
+
+/**
+ * A rough, safe-pace estimate of how long a target weight takes (D745). Losing: 0.5 to 1% of body weight a week,
+ * never more than 1 kg. Gaining: 0.25 to 0.5 kg a week. It is an estimate for the calculator's result, not a plan.
+ */
+export function goalTimeline(i: { weightKg: number; targetKg: number | null | undefined; heightCm: number; goal: Goal }): GoalTimeline {
+  if (!i.targetKg || !Number.isFinite(i.targetKg)) return { kind: "none" };
+  const diff = i.targetKg - i.weightKg;
+  if (Math.abs(diff) < 1) return { kind: "none" };
+  const m = i.heightCm / 100;
+  if (i.targetKg / (m * m) < MIN_HEALTHY_BMI) return { kind: "too_low" };
+  if ((i.goal === "lean" && diff > 0) || (i.goal === "build" && diff < 0)) return { kind: "mismatch" };
+  const kg = Math.round(Math.abs(diff) * 10) / 10;
+  if (diff < 0) {
+    const fast = Math.min(1, i.weightKg * 0.01);
+    const slow = Math.min(fast, Math.max(0.25, i.weightKg * 0.005));
+    return { kind: "ok", direction: "lose", kg, weeksMin: Math.ceil(kg / fast), weeksMax: Math.ceil(kg / slow) };
+  }
+  return { kind: "ok", direction: "gain", kg, weeksMin: Math.ceil(kg / 0.5), weeksMax: Math.ceil(kg / 0.25) };
+}
+
+/** "6 to 11 weeks" under three months, otherwise "about 4 to 9 months". */
+export function timelineLabel(t: Extract<GoalTimeline, { kind: "ok" }>): string {
+  if (t.weeksMax <= 12) return t.weeksMin === t.weeksMax ? `about ${t.weeksMin} weeks` : `about ${t.weeksMin} to ${t.weeksMax} weeks`;
+  const a = Math.max(1, Math.round(t.weeksMin / 4.345)), b = Math.max(1, Math.round(t.weeksMax / 4.345));
+  return a === b ? `about ${a} months` : `about ${a} to ${b} months`;
+}
