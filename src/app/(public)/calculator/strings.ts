@@ -21,6 +21,7 @@ export const S = {
   priceNote: "Essential plan, daily delivery, per month, VAT included",
   priceMissing: "Prices are being updated — we'll confirm your price at sign-up.",
   priceLoading: "Checking today's price…",
-  cta: "Start my plan",
-  ctaNote: "Sign up and pay by 6 pm and your first meals arrive the next service day.",
+  cta: "Send my result on WhatsApp",
+  whatsappMessage: (size: string, kcal: number, goal: string) => `Hey Quest! 👋 I used the calculator: size ${size}, ${kcal.toLocaleString("en-US")} kcal a day, goal ${goal}. I would like to start.`,
+  ctaNote: "Our nutritionist replies, confirms your plan and sends your price.",
 };
