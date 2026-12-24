@@ -1,8 +1,8 @@
 "use client";
 
+import { whatsappUrl } from "@/lib/contact";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Calculator } from "lucide-react";
-import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -52,10 +52,6 @@ export function CalculatorForm({ nutrition }: { nutrition: NutritionSettings }) 
     });
   });
 
-  const query = result ? new URLSearchParams({
-    sex: result.body.sex, age: String(result.body.age), w: String(result.body.weightKg), h: String(result.body.heightCm),
-    activity: result.body.activity, goal: result.body.goal,
-  }).toString() : "";
 
   return (
     <div className="mt-6 grid gap-6 lg:grid-cols-2 lg:items-start">
@@ -127,7 +123,7 @@ export function CalculatorForm({ nutrition }: { nutrition: NutritionSettings }) 
               : price == null ? <p className="text-sm">{S.priceMissing}</p>
                 : <><p className="stat-number text-2xl">{formatBirr(price)}</p><p className="text-xs text-muted-foreground">{S.priceNote}</p></>}
           </div>
-          <Button asChild className="h-12 w-full text-base"><Link href={`/signup?${query}`}>{S.cta}</Link></Button>
+          <Button asChild className="h-12 w-full text-base"><a href={whatsappUrl(S.whatsappMessage(result.s.size, result.s.targetKcal, GOAL_LABELS[result.body.goal].title))} target="_blank" rel="noreferrer">{S.cta}</a></Button>
           <p className="text-center text-sm text-muted-foreground">{S.ctaNote}</p>
         </section>
       ) : (

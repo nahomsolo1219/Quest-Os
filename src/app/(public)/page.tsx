@@ -1,124 +1,131 @@
-import { existsSync } from "node:fs";
-import path from "node:path";
-import Image from "next/image";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Calculator, ClipboardCheck, Truck } from "lucide-react";
+import { ArrowRight, Leaf, MessageCircle } from "lucide-react";
 import { ContactLinks } from "@/components/public/contact-links";
 import { WhatsAppBubble } from "@/components/public/whatsapp-bubble";
 import { Logo } from "@/components/shell/logo";
-import { PublicHeader } from "@/components/public/public-header";
-import { BrandRings } from "@/components/public/brand-rings";
-import { Button } from "@/components/ui/button";
+import { whatsappUrl } from "@/lib/contact";
 import { getActor } from "@/server/session";
 import { homePathFor } from "@/server/authz";
+import styles from "./coming-soon/experience.module.css";
 import { S } from "./strings";
 
-// reads the session (header + hero button) and checks for the optional hero photo per request
+// reads the session for the header link
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: { absolute: S.metaTitle }, description: S.metaDescription };
 
-/** Optional photo slot: drop a food photo at public/brand/hero.jpg and it replaces the logo panel. */
-const HERO_PHOTO = "/brand/hero.jpg";
-const hasHeroPhoto = () => existsSync(path.join(process.cwd(), "public", "brand", "hero.jpg"));
+/** The brandmark's ring and leaf, drawn large behind the hero. Decorative only. Same marks as the waitlist page. */
+function Backdrop() {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      <svg viewBox="0 0 100 100" className="absolute -right-40 -top-24 w-[34rem] opacity-[0.22] sm:-right-24 sm:-top-32 sm:w-[46rem]">
+        <circle className={styles.ring} pathLength={100} cx="50" cy="50" r="39.5" fill="none" stroke="#8BC53F" strokeWidth="21" />
+      </svg>
+      <svg viewBox="0 0 100 100" className="absolute -bottom-10 -left-28 w-[20rem] rotate-12 opacity-[0.14] sm:-left-16 sm:w-[26rem]">
+        <path className={`${styles.leaf} ${styles.leafLate}`} d="M0 0C34 4 96 40 100 100C66 96 4 60 0 0Z" fill="#4E7A1F" />
+      </svg>
+    </div>
+  );
+}
 
-const STEP_ICONS = [Calculator, ClipboardCheck, Truck];
+const primaryBtn = "inline-flex min-h-13 items-center justify-center gap-2 rounded-full bg-[#11301A] px-7 text-base font-bold text-[#F3F9EB] transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#11301A]";
+const quietBtn = "inline-flex min-h-13 items-center justify-center gap-2 rounded-full border-2 border-[#11301A]/25 bg-[#F3F9EB]/70 px-7 text-base font-bold text-[#11301A] hover:border-[#11301A]/50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#11301A]";
 
 export default async function Home() {
   const actor = await getActor();
-  const photo = hasHeroPhoto();
   return (
-    <main>
-      <section className="relative overflow-hidden bg-forest text-mist">
-        <BrandRings className="pointer-events-none absolute -right-24 -top-24 size-[22rem] text-lime/15 lg:-right-10 lg:size-[30rem]" />
-        <div className="relative mx-auto w-full max-w-5xl px-4 pb-12 lg:pb-16">
-          <PublicHeader reversed />
-          <div className="grid items-center gap-10 pt-8 lg:grid-cols-[1.15fr_1fr] lg:pt-12">
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-wider text-lime">{S.eyebrow}</p>
-              <h1 className="mt-3 text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl">{S.title}</h1>
-              <p className="mt-4 max-w-prose text-lg text-mist/85">{S.intro}</p>
-              <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-                <Button asChild size="lg" className="h-12 bg-lime px-6 text-base text-forest hover:bg-lime/90">
-                  <Link href="/calculator">{S.ctaCalc}</Link>
-                </Button>
-                {actor ? (
-                  <Button asChild size="lg" variant="outline" className="h-12 border-white/40 bg-transparent px-6 text-base text-white hover:bg-white/10 hover:text-white">
-                    <Link href={homePathFor(actor.roles)}>{S.ctaApp} <ArrowRight className="size-4" aria-hidden /></Link>
-                  </Button>
-                ) : (
-                  <Button asChild size="lg" variant="outline" className="h-12 border-white/40 bg-transparent px-6 text-base text-white hover:bg-white/10 hover:text-white">
-                    <Link href="/signup">{S.ctaSignup}</Link>
-                  </Button>
-                )}
-              </div>
-              {actor ? null : <p className="mt-3 text-sm text-mist/75">{S.cutoffNote}</p>}
+    <main className="relative overflow-x-clip bg-[#E4DFD0] text-[#2E3830]">
+      <section className="relative">
+        <Backdrop />
+        <div className="relative mx-auto w-full max-w-6xl px-4 sm:px-8">
+          <header className="flex h-16 items-center justify-between gap-4">
+            <Logo variant="horizontal" height={28} priority />
+            <Link href={actor ? homePathFor(actor.roles) : "/login"} className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-[#11301A] hover:underline">
+              {actor ? <>{S.ctaApp} <ArrowRight aria-hidden className="size-4" /></> : S.signIn}
+            </Link>
+          </header>
+          <div className="mx-auto max-w-2xl pb-16 pt-10 text-center sm:pb-24 sm:pt-16">
+            <h1 className={`${styles.headline} mx-auto`} aria-label={S.headlineLabel}>
+              {S.headline.map((w, i) => (
+                <span key={w} aria-hidden className={styles.word} style={{ "--i": i } as React.CSSProperties}>{w}&nbsp;</span>
+              ))}
+              <span aria-hidden className={styles.word} style={{ "--i": S.headline.length } as React.CSSProperties}><span className={styles.slaps}>{S.headlineLast}</span></span>
+            </h1>
+            <p className={`${styles.lede} ${styles.fadeUp} mx-auto`}>{S.lede}</p>
+            <div className={`${styles.cardIn} mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center`}>
+              <Link href="/calculator" className={primaryBtn}>{S.ctaCalc} <ArrowRight aria-hidden className="size-5" /></Link>
+              <a href={whatsappUrl()} target="_blank" rel="noreferrer" className={quietBtn}><MessageCircle aria-hidden className="size-5" /> {S.ctaWhatsApp}</a>
             </div>
-            {photo ? (
-              <div className="relative aspect-[4/3] overflow-hidden rounded-2xl ring-1 ring-white/10">
-                <Image src={HERO_PHOTO} alt={S.photoAlt} fill priority sizes="(min-width: 1024px) 440px, 100vw" className="object-cover" />
-              </div>
-            ) : (
-              <div className="relative hidden aspect-square max-h-[22rem] items-center justify-center lg:flex">
-                <BrandRings className="absolute inset-0 m-auto size-full text-lime/25" />
-                <Logo variant="full-reversed" height={150} priority />
-              </div>
-            )}
+            <p className={`${styles.fadeUp} mt-4 text-sm text-[#2E3830]/75`}>{S.heroNote}</p>
           </div>
         </div>
       </section>
 
-      <div className="mx-auto w-full max-w-5xl space-y-12 px-4 py-12">
-        <section aria-labelledby="how">
-          <h2 id="how" className="text-2xl font-bold tracking-tight text-primary">{S.howTitle}</h2>
-          <ol className="mt-4 grid gap-3 sm:grid-cols-3">
-            {S.steps.map((step, i) => {
-              const Icon = STEP_ICONS[i];
-              return (
-                <li key={step.title} className="flex gap-3 rounded-2xl border bg-card p-4 shadow-sm">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-primary"><Icon className="size-5" aria-hidden /></span>
-                  <div>
-                    <p className="font-semibold text-primary"><span className="tabular text-sage-ink">{i + 1}.</span> {step.title}</p>
-                    <p className="mt-1 text-sm text-muted-foreground">{step.text}</p>
-                  </div>
-                </li>
-              );
-            })}
+      <section aria-labelledby="how" className="bg-[#F3F9EB]">
+        <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-8 sm:py-20">
+          <h2 id="how" className="text-3xl font-extrabold tracking-tight text-[#11301A] sm:text-4xl">{S.howTitle}</h2>
+          <ol className="mt-8 grid gap-8 sm:grid-cols-3 sm:gap-10">
+            {S.steps.map((s, i) => (
+              <li key={s.title} className="border-t-2 border-[#11301A]/15 pt-4">
+                <span aria-hidden className="text-5xl font-extrabold leading-none tracking-tight text-[#8BC53F]">{i + 1}</span>
+                <h3 className="mt-3 text-xl font-bold text-[#11301A]">{s.title}</h3>
+                <p className="mt-1.5 leading-relaxed">{s.text}</p>
+              </li>
+            ))}
           </ol>
-        </section>
+        </div>
+      </section>
 
-        <section aria-labelledby="packages">
-          <h2 id="packages" className="text-2xl font-bold tracking-tight text-primary">{S.packagesTitle}</h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            {S.packages.map((p) => (
-              <div key={p.name} className="flex flex-col rounded-2xl border bg-card p-5 shadow-sm">
-                <div className="mb-3 h-1 w-10 rounded-full bg-lime" aria-hidden />
-                <h3 className="text-lg font-bold text-primary">{p.name}</h3>
-                <ul className="mt-2 space-y-1.5 text-sm">
-                  {p.points.map((x) => (
-                    <li key={x} className="flex gap-2"><span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-sage" aria-hidden />{x}</li>
-                  ))}
-                </ul>
+      <section aria-labelledby="get" className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-8 sm:py-20">
+        <h2 id="get" className="text-3xl font-extrabold tracking-tight text-[#11301A] sm:text-4xl">{S.getTitle}</h2>
+        <ul className="mt-8 grid gap-x-12 gap-y-7 sm:grid-cols-2">
+          {S.gets.map((g) => (
+            <li key={g.title} className="flex gap-4">
+              <span aria-hidden className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-full bg-[#11301A] text-[#8BC53F]"><Leaf className="size-5" /></span>
+              <div>
+                <h3 className="text-lg font-bold text-[#11301A]">{g.title}</h3>
+                <p className="mt-0.5 leading-relaxed">{g.text}</p>
               </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="faq" className="bg-[#F3F9EB]">
+        <div className="mx-auto w-full max-w-3xl px-4 py-14 sm:px-8 sm:py-20">
+          <h2 id="faq" className="text-3xl font-extrabold tracking-tight text-[#11301A] sm:text-4xl">{S.faqTitle}</h2>
+          <div className="mt-6 divide-y divide-[#11301A]/15 border-y border-[#11301A]/15">
+            {S.faqs.map((f) => (
+              <details key={f.q} className="group">
+                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 text-lg font-bold text-[#11301A] focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+                  {f.q}
+                  <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-[#11301A]/8 text-xl font-normal transition-transform group-open:rotate-45">+</span>
+                </summary>
+                <p className="pb-5 pr-10 leading-relaxed">{f.a}</p>
+              </details>
             ))}
           </div>
-          {actor ? null : (
-            <Button asChild size="lg" className="mt-5 h-12 w-full px-6 text-base sm:w-auto">
-              <Link href="/signup">{S.ctaSignup}</Link>
-            </Button>
-          )}
-        </section>
-
-        <section className="rounded-2xl border border-primary/10 bg-oat/60 p-5">
-          <h2 className="font-bold text-primary">{S.payTitle}</h2>
-          <p className="mt-1 text-sm">{S.payText}</p>
-        </section>
-      </div>
-
-      <footer className="border-t bg-card">
-        <div className="mx-auto flex w-full max-w-5xl flex-col items-start gap-3 px-4 py-6 sm:flex-row sm:items-center sm:justify-between">
-          <Logo variant="horizontal" height={24} />
-          <p className="text-sm text-muted-foreground">{S.footer}</p>
         </div>
-        <div className="mx-auto w-full max-w-5xl px-4 pb-24 text-primary"><ContactLinks /></div>
+      </section>
+
+      <section aria-labelledby="close" className="bg-[#11301A] text-[#F3F9EB]">
+        <div className="mx-auto flex w-full max-w-6xl flex-col items-start gap-6 px-4 py-14 sm:px-8 sm:py-16 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <h2 id="close" className="text-3xl font-extrabold tracking-tight sm:text-4xl">{S.closeTitle}</h2>
+            <p className="mt-2 text-lg text-[#C9DCBE]">{S.closeText}</p>
+          </div>
+          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+            <a href={whatsappUrl()} target="_blank" rel="noreferrer" className="inline-flex min-h-13 items-center justify-center gap-2 rounded-full bg-[#8BC53F] px-7 text-base font-bold text-[#11301A] transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#8BC53F]"><MessageCircle aria-hidden className="size-5" /> {S.ctaWhatsApp}</a>
+            <Link href="/calculator" className="inline-flex min-h-13 items-center justify-center gap-2 rounded-full border-2 border-[#F3F9EB]/35 px-7 text-base font-bold hover:border-[#F3F9EB]/70 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F3F9EB]">{S.ctaCalc}</Link>
+          </div>
+        </div>
+      </section>
+
+      <footer className="border-t border-[#11301A]/15">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 pb-24 text-[#11301A] sm:flex-row sm:items-center sm:justify-between sm:px-8">
+          <p className="text-sm text-[#2E3830]/70">{S.footer}</p>
+          <ContactLinks />
+        </div>
       </footer>
       <WhatsAppBubble />
     </main>
