@@ -176,3 +176,26 @@ describe("client feedback", () => {
     });
   });
 });
+
+describe("calculator lead", () => {
+  it("a signed-out visitor becomes a lead with their body details; a phone already on file is left alone; staff are told (D744)", async () => {
+    const { calculatorLead } = await import("../../src/server/services/waitlist");
+    await inRollback(db, async (tx) => {
+      const now = at("2026-10-19T07:00:00Z");
+      const anon = { db: tx, actor: null, now } as unknown as Parameters<typeof calculatorLead>[0];
+      const body = { sex: "male" as const, age: 31, weightKg: 103, heightCm: 177, activity: "light" as const, goal: "lean" as const };
+      await expect(calculatorLead(anon, { name: "Calc Lead", phone: "123", body, result: { size: "M", targetKcal: 2100 } })).rejects.toThrow(/Ethiopian mobile/);
+      expect(await calculatorLead(anon, { name: "Calc Lead", phone: "0955000771", body, result: { size: "M", targetKcal: 2100 } })).toEqual({ already: false });
+      const [c] = await tx.select().from(s.clients).where(eq(s.clients.phone, "+251955000771"));
+      expect(c).toMatchObject({ firstName: "Calc", lastName: "Lead", status: "lead", sex: "male", age: 31, weightG: 103000, heightCm: 177, activity: "light", goal: "lean" });
+      expect(c.leadNotes).toContain("Calculator (questaddis.com) · size M, 2,100 kcal target");
+      const notes = await tx.select().from(s.notifications).where(eq(s.notifications.kind, "calculator_lead"));
+      expect(notes.length).toBeGreaterThan(0);
+      expect(notes[0].link).toBe(`/staff/clients/${c.id}`);
+      // the same phone again, with other details: nothing on file changes
+      expect(await calculatorLead(anon, { name: "Someone Else", phone: "0955000771", body: { ...body, age: 50 }, result: { size: "L", targetKcal: 2600 } })).toEqual({ already: true });
+      const [again] = await tx.select().from(s.clients).where(eq(s.clients.phone, "+251955000771"));
+      expect(again).toMatchObject({ firstName: "Calc", age: 31 });
+    });
+  });
+});

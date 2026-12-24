@@ -14,10 +14,10 @@ import { ACTIVITY_LABELS, GOAL_LABELS, SEX_LABELS, SIZE_LABELS } from "@/compone
 import { NativeSelect } from "@/components/client/native-select";
 import { FieldError } from "@/components/client/field-error";
 import { suggestNutrition, type NutritionSuggestion } from "@/domain/nutrition";
-import { formatBirr } from "@/domain/money";
 import type { NutritionSettings } from "@/domain/settings";
 import { ACTIVITIES, GOALS, SEXES } from "@/domain/types";
-import { indicativePriceAction } from "./actions";
+import { PhoneInput } from "@/components/public/phone-input";
+import { calculatorLeadAction } from "./actions";
 import { S } from "./strings";
 
 export const bodySchema = z.object({
@@ -33,25 +33,31 @@ type Body = z.infer<typeof bodySchema>;
 export function CalculatorForm({ nutrition }: { nutrition: NutritionSettings }) {
   const form = useForm<Body>({ resolver: zodResolver(bodySchema), defaultValues: { activity: "moderate" } });
   const [result, setResult] = useState<{ body: Body; s: NutritionSuggestion } | null>(null);
-  const [price, setPrice] = useState<number | null | "loading">(null);
-  const [, start] = useTransition();
+  // the gate (D744): the result shows once the visitor has left a name and WhatsApp number
+  const [unlocked, setUnlocked] = useState(false);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [website, setWebsite] = useState("");
+  const [gateError, setGateError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
   const e = form.formState.errors;
   const resultRef = useRef<HTMLElement>(null);
-  // on phones the result is below the form: bring it into view after Calculate
+  // on phones the result is below the form: bring it into view after Calculate and after the gate opens
   useEffect(() => {
     if (result && window.matchMedia("(max-width: 1023px)").matches) resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [result]);
+  }, [result, unlocked]);
 
-  const onSubmit = form.handleSubmit((body) => {
-    const s = suggestNutrition(body, nutrition);
-    setResult({ body, s });
-    setPrice("loading");
+  const onSubmit = form.handleSubmit((body) => setResult({ body, s: suggestNutrition(body, nutrition) }));
+
+  function openGate(ev: React.FormEvent) {
+    ev.preventDefault();
+    if (!result) return;
+    setGateError(null);
     start(async () => {
-      const r = await indicativePriceAction({ profile: s.profile });
-      setPrice(r.ok && r.data ? r.data.planPrice : null);
+      const r = await calculatorLeadAction({ name, phone, body: result.body, result: { size: result.s.size, targetKcal: result.s.targetKcal }, website });
+      if (r.ok) setUnlocked(true); else setGateError(r.error);
     });
-  });
-
+  }
 
   return (
     <div className="mt-6 grid gap-6 lg:grid-cols-2 lg:items-start">
@@ -86,9 +92,29 @@ export function CalculatorForm({ nutrition }: { nutrition: NutritionSettings }) 
         <Button type="submit" className="h-12 w-full text-base">{S.calculate}</Button>
       </form>
 
-      {result ? (
+      {result && !unlocked ? (
+        <section ref={resultRef} aria-live="polite" className="scroll-mt-4 rounded-2xl border bg-card p-4 shadow-sm sm:p-6 lg:sticky lg:top-6">
+          <h2 className="text-2xl font-bold tracking-tight text-primary">{S.gateTitle}</h2>
+          <p className="mt-1 text-muted-foreground">{S.gateText}</p>
+          <form onSubmit={openGate} className="mt-4 space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="gate-name">{S.gateName}</Label>
+              <Input id="gate-name" autoComplete="name" required maxLength={80} className="h-11" value={name} onChange={(ev) => setName(ev.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="gate-phone">{S.gatePhone}</Label>
+              <PhoneInput id="gate-phone" placeholder="9XX XXX XXX" required value={phone} onChange={(ev) => setPhone(ev.target.value)} />
+            </div>
+            <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden value={website} onChange={(ev) => setWebsite(ev.target.value)} className="absolute left-[-9999px] h-0 w-0 opacity-0" />
+            {gateError ? <p role="alert" className="text-sm text-danger">{gateError}</p> : null}
+            <Button type="submit" className="h-12 w-full text-base" disabled={pending}>{S.gateButton}</Button>
+            <p className="text-center text-xs text-muted-foreground">{S.gateNote}</p>
+          </form>
+        </section>
+      ) : result ? (
         <section ref={resultRef} aria-live="polite" className="scroll-mt-4 space-y-4 rounded-2xl border bg-card p-4 shadow-sm sm:p-6 lg:sticky lg:top-6">
           <h2 className="text-lg font-bold text-primary">{S.resultTitle}</h2>
+          <p className="rounded-lg bg-success-soft p-3 text-sm font-medium text-success">{S.sentNote}</p>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{S.tdee}</p>
@@ -116,12 +142,6 @@ export function CalculatorForm({ nutrition }: { nutrition: NutritionSettings }) 
                 </div>
               ))}
             </div>
-          </div>
-          <div className="rounded-lg border bg-background p-3">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{S.price}</p>
-            {price === "loading" ? <p className="text-sm text-muted-foreground">{S.priceLoading}</p>
-              : price == null ? <p className="text-sm">{S.priceMissing}</p>
-                : <><p className="stat-number text-2xl">{formatBirr(price)}</p><p className="text-xs text-muted-foreground">{S.priceNote}</p></>}
           </div>
           <Button asChild className="h-12 w-full text-base"><a href={whatsappUrl(S.whatsappMessage(result.s.size, result.s.targetKcal, GOAL_LABELS[result.body.goal].title))} target="_blank" rel="noreferrer">{S.cta}</a></Button>
           <p className="text-center text-sm text-muted-foreground">{S.ctaNote}</p>

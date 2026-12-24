@@ -10,7 +10,7 @@ export const S = {
   ctaWhatsApp: "Message us on WhatsApp",
   ctaApp: "Go to my app",
   signIn: "Sign in",
-  heroNote: "The calculator takes one minute. No sign-up needed.",
+  heroNote: "The calculator takes one minute.",
   factsLabel: "Quest Meals in numbers",
   facts: (dishes: number | null) => [
     ...(dishes ? [{ value: String(dishes), label: "dishes on the menu this week" }] : []),
@@ -37,7 +37,7 @@ export const S = {
   ],
   faqTitle: "Good to know",
   faqs: [
-    { q: "How much does it cost?", a: "It depends on your meal size, how many meals a day you take and how often we deliver. Use the calculator to find your size, then message us and we send your exact price the same day." },
+    { q: "How much does it cost?", a: "It depends on your meal size, how many meals a day you take and how often we deliver. Use the calculator to find your size and we send your exact price on WhatsApp." },
     { q: "Can I take only two meals a day?", a: "Yes. Tell us which meals you want and we price just those." },
     { q: "How does delivery work?", a: "You choose. One delivery a day brings all your meals together, ready to reheat. Three deliveries a day bring each meal fresh at breakfast, lunch and dinner time. We deliver across Addis Ababa every day, Sundays included, and you can also pick up from the kitchen." },
     { q: "I fast. Can I still join?", a: "Yes. Tell us how you fast and you get the fasting menu on those days." },

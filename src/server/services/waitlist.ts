@@ -4,7 +4,9 @@ import { and, count, eq, like, sql } from "drizzle-orm";
 import { areas, clients } from "@db/schema";
 import { can, ForbiddenError } from "@/server/authz";
 import { normalizeEthiopianPhone } from "@/domain/phone";
+import type { Activity, Goal, Sex } from "@/domain/types";
 import { ServiceError, type Ctx } from "./context";
+import { notify, userIdsWithRoles } from "./notifications";
 
 export const WAITLIST_GOALS = ["lose", "build", "healthy"] as const;
 export const WAITLIST_FASTING = ["wed_fri", "seasons", "none"] as const;
@@ -62,4 +64,43 @@ export async function joinWaitlist(ctx: Ctx, input: WaitlistInput): Promise<{ al
     position = c?.n ?? null;
   }
   return { already: !row, position };
+}
+
+export type CalculatorLeadInput = {
+  name: string;
+  phone: string;
+  body: { sex: Sex; age: number; weightKg: number; heightCm: number; activity: Activity; goal: Goal };
+  result: { size: string; targetKcal: number };
+};
+
+/**
+ * The public calculator's gate (D744): the visitor leaves a name and WhatsApp number before seeing their result and
+ * becomes a lead with their body details filled in. A phone already on file is left untouched (anyone can type a
+ * number), but the team is still told that person used the calculator.
+ */
+export async function calculatorLead(ctx: Ctx, input: CalculatorLeadInput): Promise<{ already: boolean }> {
+  if (!can(ctx.actor, "clients.createLead")) throw new ForbiddenError(undefined, "clients.createLead");
+  const phone = normalizeEthiopianPhone(input.phone);
+  if (!phone) throw new ServiceError("Enter an Ethiopian mobile number starting 9 or 7.", "phone_invalid");
+  const [firstName, ...rest] = input.name.trim().split(/\s+/);
+  if (!firstName) throw new ServiceError("Enter your name.");
+  const b = input.body;
+  const summary = `size ${input.result.size}, ${Math.round(input.result.targetKcal).toLocaleString("en-US")} kcal target, goal ${b.goal}`;
+  const [row] = await ctx.db.insert(clients).values({
+    firstName, lastName: rest.join(" "), phone, status: "lead", leadSource: "other",
+    leadNotes: `Calculator (questaddis.com) · ${summary}`,
+    sex: b.sex, age: b.age, weightG: Math.round(b.weightKg * 1000), heightCm: Math.round(b.heightCm), activity: b.activity, goal: b.goal,
+  }).onConflictDoNothing({ target: clients.phone }).returning({ id: clients.id });
+  const [me] = row ? [row] : await ctx.db.select({ id: clients.id }).from(clients).where(eq(clients.phone, phone));
+  if (me) {
+    await notify(ctx.db, {
+      userIds: await userIdsWithRoles(ctx.db, ["owner", "operations", "nutritionist"]),
+      kind: "calculator_lead",
+      title: row ? `New lead from the website calculator: ${firstName}` : `${firstName} used the website calculator again`,
+      body: `${summary}. Message them on WhatsApp with their plan details.`,
+      link: `/staff/clients/${me.id}`,
+      dedupeKey: `calculator_lead:${me.id}:${ctx.now.toISOString().slice(0, 10)}`,
+    });
+  }
+  return { already: !row };
 }
