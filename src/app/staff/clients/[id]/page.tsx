@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { UnderlineTabsList, UnderlineTabsTrigger } from "@/components/shell/underline-tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { AccountBox, PhoneBox } from "@/components/ops/account-box";
+import { AccountBox, InviteBox, PhoneBox } from "@/components/ops/account-box";
 import { ClientStatusBadge, ConflictList, InvoiceBadge, OrderStatusBadge, PaymentBadge, PaymentRowBadge, ToneBadge } from "@/components/ops/badges";
 import { ClientProfileForm } from "@/components/ops/client-profile-form";
 import { AddSwap } from "@/components/nutrition/add-swap";
@@ -123,7 +123,15 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
               {can(actor, "clients.resetPassword") ? (
                 <Card className="h-fit">
                   <CardHeader><CardTitle>{S.account}</CardTitle></CardHeader>
-                  <CardContent><AccountBox clientId={c.id} phone={c.phone} hasAccount={Boolean(d.account)} /></CardContent>
+                  <CardContent className="space-y-4">
+                    {d.account ? null : (
+                      <>
+                        <InviteBox clientId={c.id} firstName={c.firstName} phone={c.phone} />
+                        <p className="border-t pt-3 text-sm font-medium">{S.inviteOr}</p>
+                      </>
+                    )}
+                    <AccountBox clientId={c.id} phone={c.phone} hasAccount={Boolean(d.account)} />
+                  </CardContent>
                 </Card>
               ) : null}
             </div>

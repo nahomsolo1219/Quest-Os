@@ -9,7 +9,7 @@ import styles from "./experience.module.css";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: { absolute: "Quest Meals: opening 7 December in Addis Ababa" },
-  description: "Fresh, weighed meals portioned to your calories and protein, planned by Dagi and Kidus. Fasting menu included. Save your spot.",
+  description: "Fresh, weighed meals portioned to your calories and protein. Fasting menu included. Save your spot.",
 };
 
 

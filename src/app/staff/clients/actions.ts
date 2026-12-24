@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { createClientInvite } from "@/server/services/invites";
 import { runAction } from "@/server/actions";
 import { formatBirr } from "@/domain/money";
 import { formatDate } from "@/domain/time";
@@ -65,6 +66,10 @@ export async function updateClientAction(input: z.input<typeof updateSchema>) {
 const passwordSchema = z.object({ clientId: uuid, password: z.string().min(8, "Password must be at least 8 characters.").max(128) });
 export async function createAccountAction(input: z.input<typeof passwordSchema>) {
   return runAction(passwordSchema, input, (ctx, d) => createClientAccount(ctx, d.clientId, d.password), S.accountCreated);
+}
+const inviteSchema = z.object({ clientId: uuid });
+export async function createInviteAction(input: z.input<typeof inviteSchema>) {
+  return runAction(inviteSchema, input, (ctx, d) => createClientInvite(ctx, d.clientId), S.inviteMade);
 }
 export async function resetPasswordAction(input: z.input<typeof passwordSchema>) {
   return runAction(passwordSchema, input, (ctx, d) => resetClientPassword(ctx, d.clientId, d.password), S.passwordReset);

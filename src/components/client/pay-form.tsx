@@ -11,12 +11,12 @@ import { T } from "@/app/app/strings";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const METHODS = ["telebirr", "cbe", "cash"] as const;
+type Method = "telebirr" | "cbe" | "cash";
 
 /** Receipt upload (PAY-02): the photo is compressed in the browser (max 1600 px, ~0.5 MB) before upload. */
-export function PayForm({ invoiceId }: { invoiceId: string }) {
+export function PayForm({ invoiceId, methods }: { invoiceId: string; methods: Method[] }) {
   const router = useRouter();
-  const [method, setMethod] = useState<(typeof METHODS)[number]>("telebirr");
+  const [method, setMethod] = useState<Method>(methods[0] ?? "cash");
   const [reference, setReference] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -50,8 +50,8 @@ export function PayForm({ invoiceId }: { invoiceId: string }) {
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); submit(); }}>
       <fieldset className="space-y-1.5">
         <legend className="text-sm font-medium">{T.payments.method}</legend>
-        <div className="grid grid-cols-3 gap-2">
-          {METHODS.map((m) => (
+        <div className={cn("grid gap-2", methods.length >= 3 ? "grid-cols-3" : methods.length === 2 ? "grid-cols-2" : "grid-cols-1")}>
+          {methods.map((m) => (
             <label key={m} className={cn("flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg border px-2 text-center text-sm font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
               method === m ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-accent")}>
               <input type="radio" name={id("method")} value={m} checked={method === m} onChange={() => setMethod(m)} className="sr-only" />

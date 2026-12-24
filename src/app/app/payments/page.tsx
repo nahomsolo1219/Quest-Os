@@ -20,8 +20,14 @@ export const metadata = { title: "Payments" };
 export default async function PaymentsPage() {
   const actor = await requirePageActor("client");
   const ctx = await serviceCtx(actor);
-  const [invoices, settings] = await Promise.all([myInvoices(ctx), loadSettings(ctx.db)]);
+  const [all, settings] = await Promise.all([myInvoices(ctx), loadSettings(ctx.db)]);
+  // clients see what they owe and what they paid: cancelled invoices and zero-birr corrections are office bookkeeping (D740)
+  const invoices = all.filter((i) => i.status !== "void" && !(i.kind === "adjustment" && i.amountBirr === 0));
   const vatRate = settings.pricing.vatRate;
+  // a way to pay shows only when its details are filled in under Settings (D740); cash is always possible
+  const pay = settings.payment;
+  const methods: ("telebirr" | "cbe" | "cash")[] = [...(pay.telebirrNumber ? ["telebirr" as const] : []), ...(pay.bankAccountNumber ? ["cbe" as const] : []), "cash"];
+  const transfer = methods.length > 1;
   // issued first (earliest due first), then the rest newest first
   const toPay = invoices.filter((i) => i.status === "issued").sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime());
   const rest = invoices.filter((i) => i.status !== "issued");
@@ -29,8 +35,18 @@ export default async function PaymentsPage() {
     <div className="space-y-4">
       <div>
         <BackToPlan />
-        <PageHeader title={T.payments.title} description={T.payments.how} />
+        <PageHeader title={T.payments.title} description={transfer ? T.payments.how : T.payments.howCash} />
       </div>
+      {transfer ? (
+        <section className="space-y-2 rounded-2xl border bg-card p-4">
+          <h2 className="font-semibold">{T.payments.where}</h2>
+          <dl className="space-y-2 text-sm">
+            {pay.telebirrNumber ? <div><dt className="text-muted-foreground">{T.payments.methods.telebirr}</dt><dd className="font-semibold tabular-nums">{pay.telebirrNumber}{pay.telebirrName ? ` · ${pay.telebirrName}` : ""}</dd></div> : null}
+            {pay.bankAccountNumber ? <div><dt className="text-muted-foreground">{pay.bankName || T.payments.methods.cbe}</dt><dd className="font-semibold tabular-nums">{pay.bankAccountNumber}{pay.bankAccountName ? ` · ${pay.bankAccountName}` : ""}</dd></div> : null}
+          </dl>
+          {pay.note ? <p className="text-sm text-muted-foreground">{pay.note}</p> : null}
+        </section>
+      ) : null}
       {invoices.length === 0 ? <EmptyState title={T.payments.none}>{T.payments.noneHint}</EmptyState> : null}
       {[...toPay, ...rest].map((inv) => {
         const waiting = inv.payments.find((p) => p.status === "submitted");
@@ -56,7 +72,7 @@ export default async function PaymentsPage() {
             {inv.status === "issued" && !waiting ? (
               <details className="group rounded-xl border p-3" open={toPay[0]?.id === inv.id}>
                 <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-semibold text-primary">{T.payments.pay}<ChevronDown aria-hidden className="size-5 transition-transform group-open:rotate-180" /></summary>
-                <div className="pt-2"><PayForm invoiceId={inv.id} /></div>
+                <div className="pt-2"><PayForm invoiceId={inv.id} methods={methods} /></div>
               </details>
             ) : null}
           </article>
