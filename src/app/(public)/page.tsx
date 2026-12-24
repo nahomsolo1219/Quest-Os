@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Leaf, MessageCircle } from "lucide-react";
+import { ArrowRight, Leaf } from "lucide-react";
+import { BrandIcon } from "@/components/public/brand-icon";
 import { ContactLinks } from "@/components/public/contact-links";
 import { WhatsAppBubble } from "@/components/public/whatsapp-bubble";
 import { Logo } from "@/components/shell/logo";
@@ -61,7 +62,7 @@ export default async function Home() {
             <p className={`${styles.lede} ${styles.in} mx-auto`}>{S.lede}</p>
             <div className={`${styles.in} mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center`} style={{ "--i": 1 } as React.CSSProperties}>
               <Link href="/calculator" className={primaryBtn}>{S.ctaCalc} <ArrowRight aria-hidden className="size-5" /></Link>
-              <a href={whatsappUrl()} target="_blank" rel="noreferrer" className={quietBtn}><MessageCircle aria-hidden className="size-5" /> {S.ctaWhatsApp}</a>
+              <a href={whatsappUrl()} target="_blank" rel="noreferrer" className={quietBtn}><BrandIcon name="whatsapp" className="size-5" /> {S.ctaWhatsApp}</a>
             </div>
             <p className={`${styles.in} mt-4 text-sm text-[#2E3830]/75`} style={{ "--i": 2 } as React.CSSProperties}>{S.heroNote}</p>
           </div>
@@ -143,14 +144,14 @@ export default async function Home() {
             <p className="mt-2 text-lg text-[#C9DCBE]">{S.closeText}</p>
           </div>
           <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-            <a href={whatsappUrl()} target="_blank" rel="noreferrer" className="inline-flex min-h-13 items-center justify-center gap-2 rounded-full bg-[#8BC53F] px-7 text-base font-bold text-[#11301A] transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#8BC53F]"><MessageCircle aria-hidden className="size-5" /> {S.ctaWhatsApp}</a>
+            <a href={whatsappUrl()} target="_blank" rel="noreferrer" className="inline-flex min-h-13 items-center justify-center gap-2 rounded-full bg-[#8BC53F] px-7 text-base font-bold text-[#11301A] transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#8BC53F]"><BrandIcon name="whatsapp" className="size-5" /> {S.ctaWhatsApp}</a>
             <Link href="/calculator" className="inline-flex min-h-13 items-center justify-center gap-2 rounded-full border-2 border-[#F3F9EB]/35 px-7 text-base font-bold hover:border-[#F3F9EB]/70 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F3F9EB]">{S.ctaCalc}</Link>
           </div>
         </div>
       </section>
 
       <footer className="border-t border-[#11301A]/15">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 pb-24 text-[#11301A] sm:flex-row sm:items-center sm:justify-between sm:px-8">
+        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 pb-24 text-[#11301A] sm:flex-row sm:items-center sm:justify-between sm:px-8 sm:pb-8">
           <p className="text-sm text-[#2E3830]/70">{S.footer}</p>
           <ContactLinks />
         </div>
