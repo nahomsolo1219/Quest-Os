@@ -21,6 +21,15 @@ async function main() {
       if (swapped.length) console.log(`Feta replaced with ayib in ${swapped.join(", ")}`);
       const priced = await ensureStarterPrices(db);
       if (priced.length) console.log(`Starter prices: set ${priced.join(", ")}`);
+      // Owner's request, 24 Dec 2026 (D746): two bonus days for Yosef Tesfaye. A no-op once done or once the days pass.
+      try {
+        const { addBonusDays } = await import("../src/server/services/bonus-days");
+        const r = await addBonusDays(db, new Date(), { clientId: "f37847fb-591c-4f79-abbe-d6bc0527118c", dates: ["2026-12-25", "2026-12-26"],
+          reason: "Two bonus days given by the owner (25 and 26 Dec 2026)" });
+        console.log(`Bonus days for Yosef: ${r}`);
+      } catch (e) {
+        console.error("Bonus days for Yosef failed (deploy continues)", e);
+      }
     } finally {
       await sql.end({ timeout: 5 });
     }
