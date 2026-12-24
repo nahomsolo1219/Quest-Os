@@ -1,22 +1,22 @@
 "use server";
 
 import { z } from "zod";
-import { eq } from "drizzle-orm";
-import { packages } from "@db/schema";
 import { runAction } from "@/server/actions";
-import { quotePrice } from "@/server/services/pricing";
-import { addisDate } from "@/domain/time";
-import { PROFILES } from "@/domain/types";
+import { calculatorLead } from "@/server/services/waitlist";
+import { ACTIVITIES, GOALS, SEXES, SIZES } from "@/domain/types";
 
-/**
- * Indicative price for the public calculator (PLN-11): Essential, daily delivery, at the suggested profile.
- * Returns null when any needed ingredient price is missing, so no number is shown.
- */
-export async function indicativePriceAction(input: unknown) {
-  return runAction(z.object({ profile: z.enum(PROFILES) }), input, async (ctx, { profile }) => {
-    const [pkg] = await ctx.db.select({ id: packages.id }).from(packages).where(eq(packages.code, "essential"));
-    if (!pkg) return null;
-    const q = await quotePrice(ctx.db, { profile, deliveryOption: "daily", packageId: pkg.id }, addisDate(ctx.now));
-    return q.ok ? { planPrice: q.planPrice } : null;
-  });
+const schema = z.object({
+  name: z.string().trim().min(1, "Enter your name.").max(80),
+  phone: z.string().trim().min(7, "Enter your WhatsApp number.").max(20),
+  body: z.object({
+    sex: z.enum(SEXES), age: z.number().int().min(14).max(90), weightKg: z.number().min(30).max(250), heightCm: z.number().min(120).max(230),
+    activity: z.enum(ACTIVITIES), goal: z.enum(GOALS),
+  }),
+  result: z.object({ size: z.enum(SIZES), targetKcal: z.number().min(800).max(6000) }),
+  website: z.string().max(0, "Something went wrong."), // honeypot: real people leave it empty
+});
+
+/** The calculator's gate (D744): name and WhatsApp number in, lead created, then the page shows the result. No price leaves the server. */
+export async function calculatorLeadAction(input: unknown) {
+  return runAction(schema, input, (ctx, d) => calculatorLead(ctx, { name: d.name, phone: d.phone, body: d.body, result: d.result }));
 }
