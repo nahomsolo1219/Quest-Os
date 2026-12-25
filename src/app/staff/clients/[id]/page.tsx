@@ -9,6 +9,7 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { UnderlineTabsList, UnderlineTabsTrigger } from "@/components/shell/underline-tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AccountBox, PhoneBox } from "@/components/ops/account-box";
+import { SendCheckinButton } from "@/components/nutrition/send-checkin";
 import { ClientStatusBadge, ConflictList, InvoiceBadge, OrderStatusBadge, PaymentBadge, PaymentRowBadge, ToneBadge } from "@/components/ops/badges";
 import { ClientProfileForm } from "@/components/ops/client-profile-form";
 import { AddSwap } from "@/components/nutrition/add-swap";
@@ -354,6 +355,16 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
         </TabsContent>
 
         <TabsContent value="checkins" className="mt-2 space-y-4">
+          {/* send or copy this client's check-in form right here, leads included (D748) */}
+          {can(actor, "checkinForms.send") && c.status !== "ended" ? (
+            <Card>
+              <CardHeader><CardTitle>{S.checkinSendTitle}</CardTitle></CardHeader>
+              <CardContent className="space-y-3">
+                <p className="text-sm text-muted-foreground">{S.checkinSendHelp}</p>
+                <SendCheckinButton clientId={c.id} label={S.checkinSendButton} />
+              </CardContent>
+            </Card>
+          ) : null}
           {d.checkins.length === 0 ? <EmptyState title={S.checkinsEmpty} /> : (
             <Card><CardContent className="pt-6">
               <ul className="divide-y text-sm">
