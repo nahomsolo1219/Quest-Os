@@ -11,7 +11,7 @@ import { writeAudit } from "./audit";
 import { ServiceError } from "./context";
 import { cookForClientOnDays } from "./orders";
 
-export async function addBonusDays(db: DbOrTx, now: Date, input: { clientId: string; dates: DateStr[]; reason: string }): Promise<string> {
+export async function addBonusDays(db: DbOrTx, now: Date, input: { clientId: string; dates: DateStr[]; reason: string; kitchenNote?: string }): Promise<string> {
   const today = addisDate(now);
   const dates = [...new Set(input.dates)].filter((d) => d >= today).sort();
   if (dates.length === 0) return "nothing to do: the days have passed";
@@ -30,6 +30,12 @@ export async function addBonusDays(db: DbOrTx, now: Date, input: { clientId: str
   }
   try {
     const r = await cookForClientOnDays({ db, actor, now }, { clientId: c.id, dates, reason: input.reason });
+    // a lead who is now being cooked for is a client (D751)
+    if (c.status === "lead") await db.update(clients).set({ status: "active" }).where(eq(clients.id, c.id));
+    if (input.kitchenNote && !c.kitchenNote) {
+      await db.update(clients).set({ kitchenNote: input.kitchenNote }).where(eq(clients.id, c.id));
+      await writeAudit(db, actor, { action: "clients.kitchen_note", entity: "clients", entityId: c.id, after: { kitchenNote: input.kitchenNote }, reason: input.reason });
+    }
     return `added ${r.dates.join(", ")} (${r.meals} meals)`;
   } catch (e) {
     if (e instanceof ServiceError) return `not added: ${e.message}`;
