@@ -42,6 +42,23 @@ async function main() {
       } catch (e) {
         console.error("Paid week for Khalid failed (deploy continues)", e);
       }
+      // Owner's request, 27 Dec 2026 (D751): Milen's last paid day, and Rania back on the sheet for a week. No-ops once done.
+      try {
+        const { addBonusDays } = await import("../src/server/services/bonus-days");
+        const { clients } = await import("../db/schema");
+        const { eq } = await import("drizzle-orm");
+        const milen = await db.select({ id: clients.id }).from(clients).where(eq(clients.firstName, "Milen"));
+        if (milen.length === 1) {
+          console.log(`Days for Milen: ${await addBonusDays(db, new Date(), { clientId: milen[0]!.id, dates: ["2026-12-28"],
+            reason: "Owner: Mon 28 Dec is the last day of her paid week" })}`);
+        } else console.log(`Days for Milen: skipped, found ${milen.length} clients with that name`);
+        console.log(`Days for Rania: ${await addBonusDays(db, new Date(), { clientId: "88709203-683a-4035-aa22-b61c28efbd95",
+          dates: ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"],
+          reason: "Owner: Rania has paid; back on the production sheet from Mon 28 Dec",
+          kitchenNote: "Always pack her sauces. Less carrot (smaller portion instead). Bake the banana muffins well." })}`);
+      } catch (e) {
+        console.error("Days for Milen and Rania failed (deploy continues)", e);
+      }
       // Owner's request, 27 Dec 2026 (D750): a read-only status report in the deploy log. Changes nothing.
       try {
         const { clientStatusReport } = await import("../src/server/services/status-report");
