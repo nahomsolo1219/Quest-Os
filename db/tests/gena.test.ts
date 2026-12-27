@@ -99,3 +99,38 @@ describe("Gena tsom menu", () => {
     });
   });
 });
+
+describe("a paid week of chosen meals set up by hand (D749)", () => {
+  it("puts a lead on the sheet for 7 days with only breakfast and dinner, records the money, and is safe to re-run", async () => {
+    const { startPaidMealsWeek } = await import("../../src/server/services/manual-plan");
+    await inRollback(db, async (tx) => {
+      await tx.update(s.ingredients).set({ costPerUnitBirr: sql`case when ${s.ingredients.purchaseUnit} = 'piece' then 15 else 400 end` });
+      await tx.insert(s.settings).values({ key: "schedule", value: { serviceDays: [1, 2, 3, 4, 5, 6, 7] } })
+        .onConflictDoUpdate({ target: s.settings.key, set: { value: sql`${s.settings.value} || '{"serviceDays":[1,2,3,4,5,6,7]}'::jsonb` } });
+      // a lead with a nutrition profile and no plan, like the real client
+      const [c] = await tx.insert(s.clients).values({ firstName: "Two", lastName: "Meals", phone: "+251955000749", status: "lead", sex: "male", age: 31, weightG: 103000,
+        heightCm: 177, activity: "light", goal: "lean", address: "Kore" }).returning();
+      await tx.insert(s.nutritionProfiles).values({ clientId: c.id, bmr: 1900, tdee: 2600, suggestedKcal: 2100, suggestedSize: "M", suggestedProteinG: 158,
+        suggestedCarbG: 210, suggestedFatG: 70, kcalTarget: 2100, size: "M", goal: "lean", proteinG: 158, carbG: 210, fatG: 70, provisional: true, isCurrent: true });
+      const now = at("2026-11-01T16:30:00Z"); // Sunday evening in Addis, after the 18:00 lock
+      const input = { clientId: c.id, start: "2026-11-02", days: 7, slots: ["breakfast" as const, "dinner" as const], paidBirr: 11625,
+        paymentNote: "Paid 11,625 by CBE transfer (ref TEST) for one week of breakfast and dinner", kitchenNote: "2 meals a day only: breakfast and dinner." };
+      expect(await startPaidMealsWeek(tx, now, input)).toBe("on the sheet 2026-11-02 to 2026-11-08: 14 meals (breakfast and dinner), 11625 birr recorded");
+      const days = await tx.select().from(s.orderDays).where(and(eq(s.orderDays.clientId, c.id), inArray(s.orderDays.serviceDate, ["2026-11-02", "2026-11-08"])));
+      expect(days).toHaveLength(2);
+      const meals = await tx.select().from(s.orderMeals).where(and(eq(s.orderMeals.clientId, c.id), inArray(s.orderMeals.orderDayId, days.map((d) => d.id))));
+      expect(meals.map((m) => m.slot).sort()).toEqual(["breakfast", "breakfast", "dinner", "dinner"]);
+      const subs = await tx.select().from(s.subscriptions).where(and(eq(s.subscriptions.clientId, c.id), eq(s.subscriptions.status, "active")));
+      expect(subs.map((x) => [x.startDate, x.endDate])).toEqual([["2026-11-02", "2026-11-08"]]);
+      const inv = await tx.select().from(s.invoices).where(eq(s.invoices.subscriptionId, subs[0].id));
+      expect(inv.filter((i) => i.status === "issued")).toHaveLength(0); // nothing left asking him for money
+      const credits = await tx.select().from(s.accountCredits).where(and(eq(s.accountCredits.clientId, c.id), sql`${s.accountCredits.reason} like 'Owner correction:%'`));
+      expect(credits.map((k) => k.amountBirr).sort((a, b) => a - b)).toEqual([-11625, 11625]);
+      const [after] = await tx.select().from(s.clients).where(eq(s.clients.id, c.id));
+      expect([after.status, after.kitchenNote]).toEqual(["active", "2 meals a day only: breakfast and dinner."]);
+      const drops = await tx.select().from(s.deliveryDrops).where(and(eq(s.deliveryDrops.clientId, c.id), eq(s.deliveryDrops.dropDate, "2026-11-02")));
+      expect(drops.length).toBeGreaterThan(0);
+      expect(await startPaidMealsWeek(tx, now, input)).toMatch(/already on the production sheet/);
+    });
+  });
+});
