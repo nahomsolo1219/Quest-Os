@@ -30,6 +30,18 @@ async function main() {
       } catch (e) {
         console.error("Bonus days for Yosef failed (deploy continues)", e);
       }
+      // Owner's request, 27 Dec 2026 (D749): Khalid Nasir paid for a week of breakfast and dinner. A no-op once done.
+      try {
+        const { startPaidMealsWeek } = await import("../src/server/services/manual-plan");
+        const r = await startPaidMealsWeek(db, new Date(), {
+          clientId: "2ac11cdd-2b6e-48ee-a55e-e5fbb3ed0ebc", start: "2026-12-28", days: 7, slots: ["breakfast", "dinner"], paidBirr: 11625,
+          paymentNote: "Paid 11,625 by CBE transfer on 27 Dec 2026 (ref FT26361J0219) for one week of breakfast and dinner",
+          kitchenNote: "2 meals a day only: breakfast and dinner. Send both together in ONE morning delivery to Kore.",
+        });
+        console.log(`Paid week for Khalid: ${r}`);
+      } catch (e) {
+        console.error("Paid week for Khalid failed (deploy continues)", e);
+      }
     } finally {
       await sql.end({ timeout: 5 });
     }
