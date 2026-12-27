@@ -42,6 +42,13 @@ async function main() {
       } catch (e) {
         console.error("Paid week for Khalid failed (deploy continues)", e);
       }
+      // Owner's request, 27 Dec 2026 (D750): a read-only status report in the deploy log. Changes nothing.
+      try {
+        const { clientStatusReport } = await import("../src/server/services/status-report");
+        for (const line of await clientStatusReport(db, ["Milen", "Rania", "Yosef", "Yoseph", "Khalid"], "2026-12-12")) console.log(`Status report: ${line}`);
+      } catch (e) {
+        console.error("Status report failed (deploy continues)", e);
+      }
     } finally {
       await sql.end({ timeout: 5 });
     }
