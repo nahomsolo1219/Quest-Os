@@ -2,16 +2,18 @@
 // Every function authorizes first; prices, cutoffs and limits come from settings and the domain.
 import { and, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import {
-  areas, auditLog, checkins, clientAddons, clientSwaps, clients, consultations, invoices, nutritionProfiles, orderDays, orderMeals,
+  areas, auditLog, checkins, clientAddons, clientSwaps, clients, consultations, invoices, leadActivities, nutritionProfiles, orderDays, orderMeals,
   packages, pauses, payments, subscriptions, swapRules, user, weeklyOrders,
 } from "@db/schema";
 import { assertCan, can } from "@/server/authz";
+import type { LeadAction, LeadStage } from "@/domain/leads";
+import { asLeadStage } from "./leads";
 import { createClientUser, setUserPassword, syntheticClientEmail } from "@/server/auth";
 import { findConflicts, conflictText } from "@/domain/swaps";
 import { suggestNutrition, type NutritionSuggestion } from "@/domain/nutrition";
 import { normalizeEthiopianPhone } from "@/domain/phone";
 import { changeEffectiveWeek, menuForClient } from "@/domain/schedule";
-import { addDays } from "@/domain/time";
+import { addDays, addisDate } from "@/domain/time";
 import { FASTING_PREFS, type Activity, type ClientStatus, type DateStr, type FastingPref, type Goal, type LeadSource, type MenuCode, type Sex, type Slot } from "@/domain/types";
 import { writeAudit } from "./audit";
 import { loadClientPlanInputs } from "./client-plan";
@@ -97,17 +99,28 @@ export type ClientListRow = {
   profile: string | null;
   provisional: boolean;
   quickStart: boolean;
+  /** leads only: where the follow-up stands and the last thing logged */
+  leadStage: LeadStage | null;
+  lastContact: { action: LeadAction; at: Date; ago: string } | null;
 };
 
 /** Rows for the client table (CLI-04). */
+/** "today", "yesterday" or "N days ago" in Addis time (worked out on the server so the list renders the same everywhere). */
+function daysAgoLabel(at: Date, now: Date): string {
+  const days = Math.round((Date.parse(addisDate(now)) - Date.parse(addisDate(at))) / 86_400_000);
+  return days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
+}
+
 export async function listClients(ctx: Ctx): Promise<ClientListRow[]> {
   assertCan(ctx.actor, "clients.read");
-  const [cs, subs, inv, nps] = await Promise.all([
+  const [cs, subs, inv, nps, contacts] = await Promise.all([
     ctx.db.select({ c: clients, areaName: areas.name }).from(clients).leftJoin(areas, eq(areas.id, clients.areaId)).orderBy(clients.firstName, clients.lastName),
     ctx.db.select({ s: subscriptions, pkgName: packages.name, pkgCode: packages.code }).from(subscriptions)
       .innerJoin(packages, eq(packages.id, subscriptions.packageId)).orderBy(desc(subscriptions.createdAt)),
     ctx.db.select({ clientId: invoices.clientId, status: invoices.status, dueAt: invoices.dueAt }).from(invoices),
     ctx.db.select().from(nutritionProfiles).where(eq(nutritionProfiles.isCurrent, true)),
+    ctx.db.select({ clientId: leadActivities.clientId, action: leadActivities.action, at: leadActivities.createdAt }).from(leadActivities)
+      .innerJoin(clients, eq(clients.id, leadActivities.clientId)).where(eq(clients.status, "lead")).orderBy(desc(leadActivities.createdAt)),
   ]);
   return cs.map(({ c, areaName }) => {
     const sub = subs.find((x) => x.s.clientId === c.id);
@@ -125,6 +138,8 @@ export async function listClients(ctx: Ctx): Promise<ClientListRow[]> {
       profile: np ? `${np.size}-${np.goal === "lean" ? "Lean" : "Build"}` : null,
       provisional: np?.provisional ?? false,
       quickStart: sub?.s.isQuickStart ?? false,
+      leadStage: c.status === "lead" ? asLeadStage(c.leadStage) : null,
+      lastContact: c.status === "lead" ? ((x) => (x ? { action: x.action as LeadAction, at: x.at, ago: daysAgoLabel(x.at, ctx.now) } : null))(contacts.find((k) => k.clientId === c.id)) : null,
     };
   });
 }

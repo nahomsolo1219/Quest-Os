@@ -10,11 +10,14 @@ import { UnderlineTabsList, UnderlineTabsTrigger } from "@/components/shell/unde
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AccountBox, PhoneBox } from "@/components/ops/account-box";
 import { SendCheckinButton } from "@/components/nutrition/send-checkin";
-import { ClientStatusBadge, ConflictList, InvoiceBadge, OrderStatusBadge, PaymentBadge, PaymentRowBadge, ToneBadge } from "@/components/ops/badges";
+import { ClientStatusBadge, ConflictList, InvoiceBadge, LeadStageBadge, OrderStatusBadge, PaymentBadge, PaymentRowBadge, ToneBadge } from "@/components/ops/badges";
 import { ClientProfileForm } from "@/components/ops/client-profile-form";
 import { AddSwap } from "@/components/nutrition/add-swap";
 import { NotesForm } from "@/components/ops/notes-form";
 import { RemoveLeadButton } from "@/components/ops/remove-lead";
+import { LeadFollowUp, LeadHistory, type LeadLogEntry } from "@/components/ops/lead-follow-up";
+import { asLeadStage, leadTimeline } from "@/server/services/leads";
+import type { LeadAction } from "@/domain/leads";
 import { AdjustCreditForm, CookDaysForm, StaffPaymentForm, UseCreditButton, DiscountForm, LastDayForm, PauseForm, RenewButton, RepriceForm } from "@/components/ops/plan-actions";
 import { DELIVERY_LABEL, INVOICE_KIND_LABEL, METHOD_LABEL, SLOT_LABEL, SOURCE_LABEL, SUB_STATUS_LABEL, WEEKDAY_LABEL } from "@/components/ops/labels";
 import { can } from "@/server/authz";
@@ -69,6 +72,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
   const receipts = new Map<string, string>();
   for (const inv of d.invoices) for (const p of inv.payments) if (p.receiptKey) receipts.set(p.id, await receiptUrl(ctx, p.receiptKey));
   const pauseWeeks = Array.from({ length: 8 }, (_, i) => addDays(d.changeEffectiveWeek, 7 * i)).map((w) => ({ value: w, label: `Week of ${formatDate(w, "long")}` }));
+  const leadLog: LeadLogEntry[] = (await leadTimeline(ctx, c.id)).map((e) => ({ id: e.id, action: e.action as LeadAction, note: e.note, byName: e.byName, when: formatAddisDateTime(e.createdAt) }));
   const defaultTab = TAB_KEYS.includes(tab as (typeof TAB_KEYS)[number]) ? tab! : "profile";
   const visibleTabs = TAB_KEYS.filter((k) => (k === "payments" ? d.canMoney : k === "audit" ? can(actor, "audit.read") : true));
 
@@ -78,6 +82,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
         title={`${c.firstName} ${c.lastName}`}
         description={<span className="flex flex-wrap items-center gap-2">
           <ClientStatusBadge status={c.status} />
+          {c.status === "lead" ? <LeadStageBadge stage={asLeadStage(c.leadStage)} /> : null}
           {d.canMoney ? <PaymentBadge state={d.payment} /> : null}
           <a href={`tel:${c.phone}`} className="underline-offset-2 hover:underline">{formatEthiopianPhone(c.phone)}</a>
           {c.leadSource ? <span>· {SOURCE_LABEL[c.leadSource]}</span> : null}
@@ -98,6 +103,8 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
           </ul>
         </div>
       ) : null}
+
+      {c.status === "lead" && can(actor, "leads.log") ? <LeadFollowUp clientId={c.id} stage={asLeadStage(c.leadStage)} entries={leadLog} /> : null}
 
       <Tabs defaultValue={defaultTab}>
         <UnderlineTabsList data-tour="client-tabs">
@@ -394,6 +401,7 @@ export default async function ClientPage({ params, searchParams }: { params: Pro
         </TabsContent>
 
         <TabsContent value="notes" className="mt-2 space-y-4">
+          {c.status !== "lead" && leadLog.length ? <Card><CardHeader><CardTitle>{S.leadHistory}</CardTitle></CardHeader><CardContent><LeadHistory entries={leadLog} /></CardContent></Card> : null}
           {c.leadNotes ? <Card><CardHeader><CardTitle>Lead notes</CardTitle></CardHeader><CardContent className="whitespace-pre-wrap text-sm">{c.leadNotes}</CardContent></Card> : null}
           {c.status === "lead" && !sub && can(actor, "clients.removeLead") ? <RemoveLeadButton clientId={c.id} name={`${c.firstName} ${c.lastName}`.trim()} /> : null}
           <Card><CardContent className="pt-6"><NotesForm clientId={c.id} notes={c.notes} /></CardContent></Card>

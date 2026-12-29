@@ -11,6 +11,8 @@ import {
 } from "@/server/services/clients";
 import { onboardingQuote, recordCashPayment, recordStaffPayment } from "@/server/services/ops";
 import { recordQuote } from "@/server/services/quotes";
+import { logLeadActivity } from "@/server/services/leads";
+import { LEAD_ACTIONS } from "@/domain/leads";
 import { cookForClientOnDays } from "@/server/services/orders";
 import { adjustCredit, payInvoiceFromCredit } from "@/server/services/billing";
 import { applyDiscount, createSubscription, pausePlan, renewPlan, repricePlan, setPlanLastDay } from "@/server/services/subscriptions";
@@ -178,4 +180,9 @@ export async function createPlanAction(input: z.input<typeof planSchema>) {
 const removeLeadSchema = z.object({ clientId: uuid });
 export async function removeLeadAction(input: z.input<typeof removeLeadSchema>) {
   return runAction(removeLeadSchema, input, (ctx, d) => removeLead(ctx, d.clientId), "Lead removed.");
+}
+
+const leadActivitySchema = z.object({ clientId: uuid, action: z.enum(LEAD_ACTIONS, "Choose what happened."), note: z.string().max(500).optional() });
+export async function logLeadActivityAction(input: z.input<typeof leadActivitySchema>) {
+  return runAction(leadActivitySchema, input, (ctx, d) => logLeadActivity(ctx, d), S.leadLogged);
 }
