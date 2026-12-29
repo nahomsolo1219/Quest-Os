@@ -1,5 +1,15 @@
 // User-facing strings for the client list, lead capture, client page and onboarding wizard.
 export const S = {
+  leadLogged: "Saved to the follow-up log.",
+  leadTitle: "Lead follow-up",
+  leadHint: "Tap what just happened. The status updates by itself and everyone sees the log.",
+  leadNoteLabel: "Note (optional)",
+  leadNoteHint: "e.g. call back Thursday after 5, wants lunch and dinner only",
+  leadSaveNote: "Save note only",
+  leadEmpty: "Nothing logged yet.",
+  leadHistory: "Follow-up history",
+  colLastContact: "Last contact",
+  filterLeadStage: "Lead status",
   listTitle: "Clients",
   listDescription: "Every lead and subscriber. Tap a row to open the client.",
   addLead: "Add a lead",

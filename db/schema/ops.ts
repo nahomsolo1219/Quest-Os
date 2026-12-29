@@ -159,3 +159,21 @@ export const clientFeedback = pgTable(
     check("client_feedback_status_chk", sql`${t.status} in ('open', 'resolved')`),
   ],
 );
+
+/** One row per contact with a lead: a call, a message, the quote, a note (D752). */
+export const leadActivities = pgTable(
+  "lead_activities",
+  {
+    id: id(),
+    clientId: uuid("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+    action: text("action").notNull(),
+    note: text("note"),
+    byUserId: uuid("by_user_id").references(() => user.id, { onDelete: "set null" }),
+    byName: text("by_name").notNull(),
+    ...timestamps(),
+  },
+  (t) => [
+    index("lead_activities_client_idx").on(t.clientId, t.createdAt),
+    check("lead_activities_action_chk", sql`${t.action} in ('called_no_answer', 'called_spoke', 'message_sent', 'quote_sent', 'not_interested', 'note')`),
+  ],
+);

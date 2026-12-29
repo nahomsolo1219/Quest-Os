@@ -52,6 +52,8 @@ export const clients = pgTable(
     fasting: text("fasting").notNull().default("none"),
     leadSource: leadSourceEnum("lead_source"),
     leadNotes: text("lead_notes"),
+    /** where the lead stands, derived from the contact log (D752) */
+    leadStage: text("lead_stage").notNull().default("new"),
     sex: sexEnum("sex"),
     age: integer("age"),
     weightG: integer("weight_g"),

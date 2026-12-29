@@ -1,3 +1,4 @@
+import { LEAD_STAGE_LABEL, type LeadStage } from "@/domain/leads";
 import { cn } from "@/lib/utils";
 import { StatusBadge, TONE_TEXT, type StatusTone } from "@/components/shell/status-badge";
 
@@ -53,4 +54,9 @@ export function ConflictList({ conflicts, className }: { conflicts: string[]; cl
       {conflicts.map((c) => <li key={c}>{c}</li>)}
     </ul>
   );
+}
+
+const LEAD_STAGE_TONE: Record<LeadStage, Tone> = { new: "warn", no_answer: "warn", in_touch: "info", quote_sent: "good", lost: "muted" };
+export function LeadStageBadge({ stage }: { stage: LeadStage }) {
+  return <ToneBadge tone={LEAD_STAGE_TONE[stage]}>{LEAD_STAGE_LABEL[stage]}</ToneBadge>;
 }
